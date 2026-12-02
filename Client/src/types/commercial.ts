@@ -143,6 +143,10 @@ export interface LeadPipelineSummary {
 export interface ConvertLeadRequest {
   supportWindowMonths?: number;
   primarySupportSpecialistUserId?: string;
+  serviceCatalogItemIds: string[];
+  contractStartDate: string;
+  contractEndDate: string;
+  contractDocument: File;
 }
 
 export interface ConvertLeadResult {

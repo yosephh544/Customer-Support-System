@@ -146,6 +146,8 @@ public class TicketService : ITicketService
         if (project.OrganizationId != request.OrganizationId)
             throw new BadRequestException("Project does not belong to the specified organization.");
 
+        await EnsureOrganizationSupportIsActiveAsync(project.OrganizationId);
+
         var nowUtc = DateTime.UtcNow;
 
         // Warranty window check (sign date or start date + support window months)
@@ -197,6 +199,34 @@ public class TicketService : ITicketService
         }
 
         return await GetTicketByIdAsync(ticket.Id);
+    }
+
+    private async Task EnsureOrganizationSupportIsActiveAsync(Guid organizationId)
+    {
+        var organization = await _context.Organizations
+            .AsNoTracking()
+            .Where(candidate => candidate.Id == organizationId)
+            .Select(candidate => new
+            {
+                candidate.IsActive,
+                LatestContract = candidate.Contracts
+                    .OrderByDescending(contract => contract.CreatedAt)
+                    .Select(contract => new { contract.StartDate, contract.EndDate })
+                    .FirstOrDefault()
+            })
+            .FirstOrDefaultAsync();
+
+        if (organization == null || !organization.IsActive)
+        {
+            throw new ForbiddenException("Support is unavailable because this organization is inactive.");
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (organization.LatestContract != null &&
+            (today < organization.LatestContract.StartDate || today > organization.LatestContract.EndDate))
+        {
+            throw new ForbiddenException("Support is available only during the organization's active contract dates.");
+        }
     }
 
     public async Task<TicketDto> UpdateTicketAsync(Guid id, UpdateTicketDto request, string? currentUserId)

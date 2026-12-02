@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Api.Authorization;
+using Api.Helpers;
 using Implementation.DTO.Commercial;
 using Implementation.DTO.Common;
 using Implementation.Interfaces.Commercial;
@@ -74,12 +75,18 @@ public class LeadsController : ControllerBase
 
     [HttpPost("{id:guid}/convert-to-client")]
     [HasPermission("Commercial.Convert")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(11 * 1024 * 1024)]
     [ProducesResponseType(typeof(ApiResponse<ConvertLeadResultDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ConvertLeadToClient(Guid id, [FromBody] ConvertLeadDto request)
+    public async Task<IActionResult> ConvertLeadToClient(
+        Guid id,
+        [FromForm] ConvertLeadDto request,
+        [FromForm] IFormFile? contractDocument)
     {
-        var result = await _leadService.ConvertLeadToClientAsync(id, request, CurrentUserId);
+        var document = await ContractDocumentReader.ReadAsync(contractDocument);
+        var result = await _leadService.ConvertLeadToClientAsync(id, request, document, CurrentUserId);
         return Ok(ApiResponse<ConvertLeadResultDto>.SuccessResult(result, "Lead converted into active Customer Organization & Project successfully."));
     }
 }

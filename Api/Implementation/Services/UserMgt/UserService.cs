@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Implementation.Datas;
 using Implementation.DTO.Common;
 using Implementation.DTO.UserMgt;
 using Implementation.Exceptions;
@@ -16,22 +17,27 @@ namespace Implementation.Services.UserMgt;
 public class UserService : IUserService
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly ApplicationDbContext _dbContext;
     private readonly IPermissionService _permissionService;
     private readonly ILogger<UserService> _logger;
 
     public UserService(
         UserManager<ApplicationUser> userManager,
+        ApplicationDbContext dbContext,
         IPermissionService permissionService,
         ILogger<UserService> logger)
     {
         _userManager = userManager;
+        _dbContext = dbContext;
         _permissionService = permissionService;
         _logger = logger;
     }
 
     public async Task<PagedResult<UserSummaryDto>> GetUsersAsync(UserFilterRequest filter)
     {
-        var query = _userManager.Users.AsNoTracking();
+        IQueryable<ApplicationUser> query = _userManager.Users
+            .AsNoTracking()
+            .Include(user => user.Organization);
 
         // Search Term Filter
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
@@ -91,7 +97,9 @@ public class UserService : IUserService
             PhoneNumber = user.PhoneNumber,
             IsActive = user.IsActive,
             CreatedAt = user.CreatedAt,
-            Role = user.Role.ToString()
+            Role = user.Role.ToString(),
+            OrganizationId = user.OrganizationId,
+            OrganizationName = user.Organization?.Name
         }).ToList();
 
         return new PagedResult<UserSummaryDto>(summaries, totalCount, safePageNumber, safePageSize);
@@ -99,7 +107,10 @@ public class UserService : IUserService
 
     public async Task<UserDetailsDto> GetUserByIdAsync(string id)
     {
-        var user = await _userManager.FindByIdAsync(id)
+        var user = await _userManager.Users
+            .AsNoTracking()
+            .Include(candidate => candidate.Organization)
+            .FirstOrDefaultAsync(candidate => candidate.Id == id)
             ?? throw new NotFoundException(nameof(ApplicationUser), id);
 
         var permissions = await _permissionService.GetUserPermissionsAsync(id);
@@ -114,6 +125,8 @@ public class UserService : IUserService
             IsActive = user.IsActive,
             CreatedAt = user.CreatedAt,
             Role = user.Role.ToString(),
+            OrganizationId = user.OrganizationId,
+            OrganizationName = user.Organization?.Name,
             DirectPermissions = SecurityHelper.EncryptList(permissions.DirectPermissions),
             EffectivePermissions = SecurityHelper.EncryptList(permissions.EffectivePermissions)
         };
@@ -189,6 +202,13 @@ public class UserService : IUserService
             }
         }
 
+        if (!Enum.IsDefined(typeof(UserRole), assignedRole))
+        {
+            throw new BadRequestException($"Invalid role specified. Allowed roles: {string.Join(", ", AppRoles.All)}.");
+        }
+
+        await ValidateOrganizationAssignmentAsync(request.OrganizationId, assignedRole);
+
         var user = new ApplicationUser
         {
             UserName = username,
@@ -196,6 +216,7 @@ public class UserService : IUserService
             FullName = SecurityHelper.SanitizeText(request.FullName) ?? request.FullName,
             PhoneNumber = phoneNumber,
             Role = assignedRole,
+            OrganizationId = request.OrganizationId,
             CreatedAt = DateTime.UtcNow,
             IsActive = true
         };
@@ -216,6 +237,11 @@ public class UserService : IUserService
             await _permissionService.SetUserDirectPermissionsAsync(user.Id, decryptedPermissions);
         }
 
+        if (user.Role == UserRole.ClientPortalUser)
+        {
+            await NotifyClientPortalUserOfContractAsync(user);
+        }
+
         _logger.LogInformation("User '{Email}' ({UserId}) created successfully with role: {Role}.", user.Email, user.Id, user.Role);
 
         return await GetUserByIdAsync(user.Id);
@@ -225,6 +251,32 @@ public class UserService : IUserService
     {
         var user = await _userManager.FindByIdAsync(id)
             ?? throw new NotFoundException(nameof(ApplicationUser), id);
+        var originalRole = user.Role;
+        var originalOrganizationId = user.OrganizationId;
+
+        if (request.Role.HasValue && !Enum.IsDefined(typeof(UserRole), request.Role.Value))
+        {
+            throw new BadRequestException($"Invalid role specified. Allowed roles: {string.Join(", ", AppRoles.All)}.");
+        }
+
+        var assignedRole = request.Role ?? user.Role;
+        var organizationId = request.OrganizationIdSpecified ? request.OrganizationId : user.OrganizationId;
+        if (assignedRole == UserRole.ClientPortalUser && !organizationId.HasValue)
+        {
+            throw new BadRequestException("Client portal users must be assigned to an organization.");
+        }
+        if (request.OrganizationIdSpecified &&
+            organizationId.HasValue &&
+            organizationId != user.OrganizationId)
+        {
+            await ValidateOrganizationAsync(organizationId.Value);
+        }
+        else if (request.Role.HasValue &&
+                 assignedRole == UserRole.ClientPortalUser &&
+                 user.Role != UserRole.ClientPortalUser)
+        {
+            await ValidateOrganizationAsync(organizationId!.Value);
+        }
 
         if (!string.IsNullOrWhiteSpace(request.Email))
         {
@@ -288,6 +340,10 @@ public class UserService : IUserService
         {
             user.Role = request.Role.Value;
         }
+        if (request.OrganizationIdSpecified)
+        {
+            user.OrganizationId = request.OrganizationId;
+        }
 
         var result = await _userManager.UpdateAsync(user);
         if (!result.Succeeded)
@@ -312,6 +368,12 @@ public class UserService : IUserService
                 var errors = resetResult.Errors.Select(e => e.Description);
                 throw new BadRequestException("Failed to update user password.", errors);
             }
+        }
+
+        if (user.Role == UserRole.ClientPortalUser &&
+            (originalRole != user.Role || originalOrganizationId != user.OrganizationId))
+        {
+            await NotifyClientPortalUserOfContractAsync(user);
         }
 
         _logger.LogInformation("User '{UserId}' profile updated successfully.", user.Id);
@@ -365,9 +427,20 @@ public class UserService : IUserService
             ?? throw new NotFoundException(nameof(ApplicationUser), id);
 
         var roleName = request.Roles?.FirstOrDefault() ?? request.Role?.ToString();
-        if (string.IsNullOrWhiteSpace(roleName) || !Enum.TryParse<UserRole>(roleName, true, out var newRole))
+        if (string.IsNullOrWhiteSpace(roleName) ||
+            !Enum.TryParse<UserRole>(roleName, true, out var newRole) ||
+            !Enum.IsDefined(typeof(UserRole), newRole))
         {
             throw new BadRequestException($"Invalid role specified. Allowed roles: {string.Join(", ", AppRoles.All)}.");
+        }
+
+        if (newRole == UserRole.ClientPortalUser)
+        {
+            if (!user.OrganizationId.HasValue)
+            {
+                throw new BadRequestException("Client portal users must be assigned to an organization.");
+            }
+            await ValidateOrganizationAsync(user.OrganizationId.Value);
         }
 
         user.Role = newRole;
@@ -381,6 +454,84 @@ public class UserService : IUserService
         _logger.LogInformation("User '{UserId}' role updated to: {Role}.", user.Id, user.Role);
 
         return await GetUserByIdAsync(user.Id);
+    }
+
+    private async Task ValidateOrganizationAssignmentAsync(Guid? organizationId, UserRole role)
+    {
+        if (role == UserRole.ClientPortalUser && !organizationId.HasValue)
+        {
+            throw new BadRequestException("Client portal users must be assigned to an organization.");
+        }
+
+        if (organizationId.HasValue)
+        {
+            await ValidateOrganizationAsync(organizationId.Value);
+        }
+    }
+
+    private async Task ValidateOrganizationAsync(Guid organizationId)
+    {
+        var organization = await _dbContext.Organizations
+            .AsNoTracking()
+            .Where(candidate => candidate.Id == organizationId)
+            .Select(candidate => new
+            {
+                candidate.IsActive,
+                LatestContract = candidate.Contracts
+                    .OrderByDescending(contract => contract.CreatedAt)
+                    .Select(contract => new { contract.StartDate, contract.EndDate })
+                    .FirstOrDefault()
+            })
+            .FirstOrDefaultAsync();
+
+        if (organization == null)
+        {
+            throw new BadRequestException("The selected organization does not exist.");
+        }
+        if (!organization.IsActive)
+        {
+            throw new BadRequestException("Users cannot be assigned to an inactive organization.");
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (organization.LatestContract != null &&
+            (today < organization.LatestContract.StartDate || today > organization.LatestContract.EndDate))
+        {
+            throw new BadRequestException("Client users can only be assigned to organizations with active contract dates.");
+        }
+    }
+
+    private async Task NotifyClientPortalUserOfContractAsync(ApplicationUser user)
+    {
+        if (!user.OrganizationId.HasValue)
+        {
+            return;
+        }
+
+        var contract = await _dbContext.OrganizationContracts
+            .AsNoTracking()
+            .Where(candidate => candidate.OrganizationId == user.OrganizationId.Value)
+            .OrderByDescending(candidate => candidate.CreatedAt)
+            .Select(candidate => new { candidate.StartDate, candidate.EndDate })
+            .FirstOrDefaultAsync();
+
+        var message = contract == null
+            ? "Your client portal account is linked to your organization. Contact support for current contract details."
+            : $"Your organization's support coverage is from {contract.StartDate:yyyy-MM-dd} to {contract.EndDate:yyyy-MM-dd}.";
+
+        _dbContext.Notifications.Add(new Notification
+        {
+            Id = Guid.NewGuid(),
+            UserId = user.Id,
+            Title = "Client Portal Account Linked",
+            Message = message,
+            Type = "OrganizationLinked",
+            RelatedEntityId = user.OrganizationId.Value.ToString(),
+            IsRead = false,
+            CreatedAt = DateTime.UtcNow
+        });
+
+        await _dbContext.SaveChangesAsync();
     }
 
     public async Task DeleteUserAsync(string id)

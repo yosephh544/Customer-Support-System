@@ -1,6 +1,6 @@
 /**
  * UserRole enum aligned directly with backend Infrustructure.Enums.UserRole:
- * Admin = 1, Director = 2, TeamLead = 3, SupportAgent = 4
+ * User role values mirror Infrustructure.Enums.UserRole.
  */
 export enum UserRole {
   Admin = 1,
@@ -8,6 +8,10 @@ export enum UserRole {
   TeamLead = 3,
   SupportAgent = 4,
   ClientPortalUser = 5,
+  MarketingLead = 6,
+  SocialMedia = 7,
+  Sales = 8,
+  CustomerRelations = 9,
 }
 
 export const UserRoleNames: Record<UserRole, string> = {
@@ -16,6 +20,10 @@ export const UserRoleNames: Record<UserRole, string> = {
   [UserRole.TeamLead]: 'TeamLead',
   [UserRole.SupportAgent]: 'SupportAgent',
   [UserRole.ClientPortalUser]: 'ClientPortalUser',
+  [UserRole.MarketingLead]: 'MarketingLead',
+  [UserRole.SocialMedia]: 'SocialMedia',
+  [UserRole.Sales]: 'Sales',
+  [UserRole.CustomerRelations]: 'CustomerRelations',
 };
 
 export const UserRoleLabels: Record<UserRole, string> = {
@@ -24,6 +32,10 @@ export const UserRoleLabels: Record<UserRole, string> = {
   [UserRole.TeamLead]: 'Team Lead',
   [UserRole.SupportAgent]: 'Support Agent',
   [UserRole.ClientPortalUser]: 'Client Representative',
+  [UserRole.MarketingLead]: 'Marketing Team Lead',
+  [UserRole.SocialMedia]: 'Social Media',
+  [UserRole.Sales]: 'Sales',
+  [UserRole.CustomerRelations]: 'Customer Relations',
 };
 
 export const USER_ROLE_OPTIONS = [
@@ -32,6 +44,10 @@ export const USER_ROLE_OPTIONS = [
   { value: UserRole.Director, label: UserRoleLabels[UserRole.Director] },
   { value: UserRole.Admin, label: UserRoleLabels[UserRole.Admin] },
   { value: UserRole.ClientPortalUser, label: UserRoleLabels[UserRole.ClientPortalUser] },
+  { value: UserRole.MarketingLead, label: UserRoleLabels[UserRole.MarketingLead] },
+  { value: UserRole.SocialMedia, label: UserRoleLabels[UserRole.SocialMedia] },
+  { value: UserRole.Sales, label: UserRoleLabels[UserRole.Sales] },
+  { value: UserRole.CustomerRelations, label: UserRoleLabels[UserRole.CustomerRelations] },
 ];
 
 /**
@@ -52,6 +68,10 @@ export function toUserRole(val: unknown): UserRole {
     if (clean === 'teamlead' || clean === 'team lead') return UserRole.TeamLead;
     if (clean === 'supportagent' || clean === 'support agent') return UserRole.SupportAgent;
     if (clean === 'clientportaluser' || clean === 'client' || clean === 'client portal user') return UserRole.ClientPortalUser;
+    if (clean === 'marketinglead' || clean === 'marketing lead' || clean === 'marketing team lead') return UserRole.MarketingLead;
+    if (clean === 'socialmedia' || clean === 'social media') return UserRole.SocialMedia;
+    if (clean === 'sales') return UserRole.Sales;
+    if (clean === 'customerrelations' || clean === 'customer relations') return UserRole.CustomerRelations;
   }
   return UserRole.SupportAgent;
 }

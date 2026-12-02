@@ -13,6 +13,7 @@ export const ConfigurationPage: React.FC = () => {
   const [configuration, setConfiguration] = useState<SystemConfiguration | null>(null);
   const [defaultTarget, setDefaultTarget] = useState('1');
   const [maxTarget, setMaxTarget] = useState('10');
+  const [contractRenewalNoticeDays, setContractRenewalNoticeDays] = useState('30');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [pageError, setPageError] = useState<{ message: string; details?: string[] } | null>(null);
@@ -22,6 +23,7 @@ export const ConfigurationPage: React.FC = () => {
     setConfiguration(config);
     setDefaultTarget(String(config.defaultDailyTouchpointTarget));
     setMaxTarget(String(config.maxDailyTouchpointTarget));
+    setContractRenewalNoticeDays(String(config.contractRenewalNoticeDays));
   };
 
   const loadConfiguration = async () => {
@@ -51,6 +53,7 @@ export const ConfigurationPage: React.FC = () => {
 
     const defaultCount = parseInt(defaultTarget, 10);
     const maxCount = parseInt(maxTarget, 10);
+    const noticeDays = parseInt(contractRenewalNoticeDays, 10);
 
     if (isNaN(defaultCount) || defaultCount < MIN_TARGET || defaultCount > MAX_TARGET) {
       setPageError({ message: `Default touchpoints per agent must be between ${MIN_TARGET} and ${MAX_TARGET}.` });
@@ -67,14 +70,20 @@ export const ConfigurationPage: React.FC = () => {
       return;
     }
 
+    if (isNaN(noticeDays) || noticeDays < 0 || noticeDays > 3650) {
+      setPageError({ message: 'Contract renewal notice must be between 0 and 3650 days.' });
+      return;
+    }
+
     setIsSaving(true);
     try {
       const updated = await configurationApi.updateConfiguration({
         defaultDailyTouchpointTarget: defaultCount,
         maxDailyTouchpointTarget: maxCount,
+        contractRenewalNoticeDays: noticeDays,
       });
       applyConfiguration(updated);
-      setSuccessMessage('Configuration saved. The schedule auto-generator will use these values on its next run.');
+      setSuccessMessage('Configuration saved. Scheduling and contract policies will use these values on their next processing cycle.');
     } catch (err: any) {
       setPageError({
         message: err.message || 'Failed to save system configuration.',
@@ -102,6 +111,35 @@ export const ConfigurationPage: React.FC = () => {
         </div>
       </div>
 
+      <form onSubmit={handleSave}>
+      <div className="content-card config-section">
+        <div className="config-section-heading">
+          <div className="config-section-icon">
+            <SettingsIcon size={16} />
+          </div>
+          <div>
+            <h3 className="config-section-title">Customer Contract Renewals</h3>
+            <p className="config-section-description">
+              Notify linked client users, Marketing Leads, and Support Team Leads before a contract ends.
+              Expired contracts automatically deactivate the organization and stop new support.
+            </p>
+          </div>
+        </div>
+        <div className="config-grid">
+          <Input
+            label="Renewal notice lead time (days)"
+            type="number"
+            min={0}
+            max={3650}
+            required
+            value={contractRenewalNoticeDays}
+            onChange={(e) => setContractRenewalNoticeDays(e.target.value)}
+            helperText="A notice is sent once per contract. Set to 0 to notify on the end date."
+            disabled={isLoading || isSaving}
+          />
+        </div>
+      </div>
+
       {successMessage && (
         <Alert
           variant="success"
@@ -124,7 +162,6 @@ export const ConfigurationPage: React.FC = () => {
         />
       )}
 
-      <form onSubmit={handleSave}>
         <div className="content-card config-section">
           <div className="config-section-heading">
             <div className="config-section-icon">

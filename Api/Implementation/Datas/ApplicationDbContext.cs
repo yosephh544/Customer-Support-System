@@ -37,6 +37,9 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
     public DbSet<Campaign> Campaigns => Set<Campaign>();
     public DbSet<Lead> Leads => Set<Lead>();
     public DbSet<PortalServiceRequest> PortalServiceRequests => Set<PortalServiceRequest>();
+    public DbSet<ServiceCatalogItem> ServiceCatalogItems => Set<ServiceCatalogItem>();
+    public DbSet<OrganizationServiceSubscription> OrganizationServiceSubscriptions => Set<OrganizationServiceSubscription>();
+    public DbSet<OrganizationContract> OrganizationContracts => Set<OrganizationContract>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -91,6 +94,40 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
         {
             entity.HasKey(o => o.Id);
             entity.Property(o => o.Name).IsRequired().HasMaxLength(150);
+        });
+
+        builder.Entity<ServiceCatalogItem>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).IsRequired().HasMaxLength(150);
+            entity.Property(item => item.Description).HasMaxLength(500);
+            entity.HasIndex(item => item.Name).IsUnique();
+        });
+
+        builder.Entity<OrganizationServiceSubscription>(entity =>
+        {
+            entity.HasKey(subscription => new { subscription.OrganizationId, subscription.ServiceCatalogItemId });
+            entity.HasOne(subscription => subscription.Organization)
+                .WithMany(organization => organization.ServiceSubscriptions)
+                .HasForeignKey(subscription => subscription.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(subscription => subscription.ServiceCatalogItem)
+                .WithMany(item => item.Subscriptions)
+                .HasForeignKey(subscription => subscription.ServiceCatalogItemId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<OrganizationContract>(entity =>
+        {
+            entity.HasKey(contract => contract.Id);
+            entity.Property(contract => contract.DocumentFileName).IsRequired().HasMaxLength(255);
+            entity.Property(contract => contract.DocumentContentType).IsRequired().HasMaxLength(100);
+            entity.Property(contract => contract.Status).HasConversion<string>().HasMaxLength(30);
+            entity.HasOne(contract => contract.Organization)
+                .WithMany(organization => organization.Contracts)
+                .HasForeignKey(contract => contract.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(contract => new { contract.OrganizationId, contract.Status, contract.EndDate });
         });
 
         // 2. Projects

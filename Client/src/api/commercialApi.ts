@@ -47,8 +47,16 @@ export const leadsApi = {
   updateLead: (id: string, data: UpdateLeadRequest) =>
     api.put<Lead>(`/leads/${id}`, data),
 
-  convertToClient: (id: string, data?: ConvertLeadRequest) =>
-    api.post<ConvertLeadResult>(`/leads/${id}/convert-to-client`, data || {}),
+  convertToClient: (id: string, data: ConvertLeadRequest) => {
+    const formData = new FormData();
+    formData.append('SupportWindowMonths', String(data.supportWindowMonths ?? 12));
+    formData.append('PrimarySupportSpecialistUserId', data.primarySupportSpecialistUserId || '');
+    formData.append('ContractStartDate', data.contractStartDate);
+    formData.append('ContractEndDate', data.contractEndDate);
+    data.serviceCatalogItemIds.forEach((serviceId) => formData.append('ServiceCatalogItemIds', serviceId));
+    formData.append('ContractDocument', data.contractDocument);
+    return api.postForm<ConvertLeadResult>(`/leads/${id}/convert-to-client`, formData);
+  },
 };
 
 export const publicApi = {

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using Implementation.DTO.Common;
 using Implementation.Helpers;
 using Infrustructure.Enums;
@@ -15,6 +16,8 @@ public class UserSummaryDto
     public bool IsActive { get; set; }
     public DateTime CreatedAt { get; set; }
     public string Role { get; set; } = string.Empty;
+    public Guid? OrganizationId { get; set; }
+    public string? OrganizationName { get; set; }
     public List<string> Roles => string.IsNullOrEmpty(Role) ? new() : new() { Role };
 }
 
@@ -46,6 +49,8 @@ public class CreateUserDto
 
     public UserRole Role { get; set; } = UserRole.SupportAgent;
 
+    public Guid? OrganizationId { get; set; }
+
     public List<string>? Roles { get; set; }
 
     public List<string> DirectPermissions { get; set; } = new();
@@ -57,6 +62,8 @@ public class CreateUserDto
 
 public class UpdateUserDto
 {
+    private Guid? _organizationId;
+
     [Required]
     [MaxLength(150)]
     public string FullName { get; set; } = string.Empty;
@@ -74,6 +81,19 @@ public class UpdateUserDto
     public string? Password { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    public Guid? OrganizationId
+    {
+        get => _organizationId;
+        set
+        {
+            _organizationId = value;
+            OrganizationIdSpecified = true;
+        }
+    }
+
+    [JsonIgnore]
+    public bool OrganizationIdSpecified { get; private set; }
 
     public string GetDecryptedPassword() => string.IsNullOrEmpty(Password) ? string.Empty : SecurityHelper.DecryptIfEncrypted(Password);
 }

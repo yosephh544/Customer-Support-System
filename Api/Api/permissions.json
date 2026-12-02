@@ -213,6 +213,34 @@
       "Portal.Tickets.View",
       "Portal.Tickets.Create",
       "Portal.Requests.Create"
+    ],
+    "MarketingLead": [
+      "Organizations.View",
+      "Projects.View",
+      "Commercial.View",
+      "Commercial.Manage",
+      "Commercial.Convert",
+      "Reports.View"
+    ],
+    "SocialMedia": [
+      "Commercial.View",
+      "Commercial.Manage"
+    ],
+    "Sales": [
+      "Organizations.View",
+      "Projects.View",
+      "Commercial.View",
+      "Commercial.Manage",
+      "Commercial.Convert"
+    ],
+    "CustomerRelations": [
+      "Organizations.View",
+      "Projects.View",
+      "Tickets.View",
+      "Tickets.Create",
+      "Tickets.Edit",
+      "Feedbacks.View",
+      "Feedbacks.Create"
     ]
   }
 }

@@ -1,5 +1,6 @@
 using Implementation.DTO.Commercial;
 using Implementation.DTO.Common;
+using Implementation.DTO.Organizations;
 
 namespace Implementation.Interfaces.Commercial;
 
@@ -10,6 +11,10 @@ public interface ILeadService
     Task<LeadDto> CreateLeadAsync(CreateLeadDto request, string? currentUserId);
     Task<LeadDto> UpdateLeadAsync(Guid id, UpdateLeadDto request, string? currentUserId);
     Task<LeadDto> SubmitPublicLeadAsync(PublicLeadSubmissionDto request);
-    Task<ConvertLeadResultDto> ConvertLeadToClientAsync(Guid leadId, ConvertLeadDto request, string? currentUserId);
+    Task<ConvertLeadResultDto> ConvertLeadToClientAsync(
+        Guid leadId,
+        ConvertLeadDto request,
+        ContractDocumentData contractDocument,
+        string? currentUserId);
     Task<LeadPipelineSummaryDto> GetPipelineSummaryAsync();
 }

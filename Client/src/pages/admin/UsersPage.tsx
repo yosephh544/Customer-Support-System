@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { usersApi } from '../../api/usersApi';
+import { organizationsApi } from '../../api/organizationsApi';
 import { Table, type Column } from '../../components/common/Table';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
@@ -22,7 +23,7 @@ import {
   PdfIcon,
 } from '../../components/icons/Icons';
 import { exportToPdf } from '../../utils/exportUtils';
-import type { UserProfile } from '../../types';
+import type { Organization, UserProfile } from '../../types';
 import {
   UserRole,
   USER_ROLE_OPTIONS,
@@ -38,6 +39,7 @@ export interface UsersPageProps {
 export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<UserProfile[]>([]);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -64,6 +66,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [role, setRole] = useState<UserRole>(UserRole.SupportAgent);
+  const [organizationId, setOrganizationId] = useState('');
   const [formError, setFormError] = useState<{ message: string; details?: string[] } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -77,6 +80,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
   const [editPhoneError, setEditPhoneError] = useState<string | null>(null);
   const [editEmailError, setEditEmailError] = useState<string | null>(null);
   const [editRole, setEditRole] = useState<UserRole>(UserRole.SupportAgent);
+  const [editOrganizationId, setEditOrganizationId] = useState('');
   const [editPassword, setEditPassword] = useState('');
   const [showEditPassword, setShowEditPassword] = useState(false);
   const [editFormError, setEditFormError] = useState<{ message: string; details?: string[] } | null>(null);
@@ -118,6 +122,39 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
     loadUsers();
   }, [page, pageSize, searchTerm, filterRole]);
 
+  useEffect(() => {
+    if (readOnly) return;
+
+    const loadOrganizations = async () => {
+      try {
+        const firstPage = await organizationsApi.getOrganizations({ pageNumber: 1, pageSize: 100 });
+        const allOrganizations = [...(firstPage.items || [])];
+        for (let pageNumber = 2; allOrganizations.length < firstPage.totalCount; pageNumber += 1) {
+          const nextPage = await organizationsApi.getOrganizations({ pageNumber, pageSize: 100 });
+          if (nextPage.items.length === 0) {
+            throw new Error('Could not load all organizations for user assignment.');
+          }
+          allOrganizations.push(...nextPage.items);
+        }
+        setOrganizations(allOrganizations);
+      } catch (err: unknown) {
+        setPageError({
+          message: err instanceof Error
+            ? err.message
+            : 'Failed to load organizations for user assignment.',
+        });
+      }
+    };
+
+    loadOrganizations();
+  }, [readOnly]);
+
+  const handleOpenCreateModal = () => {
+    setFormError(null);
+    setOrganizationId('');
+    setIsModalOpen(true);
+  };
+
   // Handle Add User
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,6 +164,11 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
 
     if (!fullName.trim() || !userName.trim() || !password) {
       setFormError({ message: 'Full name, username, and password are required.' });
+      return;
+    }
+
+    if (role === UserRole.ClientPortalUser && !organizationId) {
+      setFormError({ message: 'Select an organization for a client portal user.' });
       return;
     }
 
@@ -183,6 +225,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
         password,
         phoneNumber: phone.trim() || undefined,
         role: Number(role),
+        organizationId: organizationId || null,
       });
       setSuccessMessage(`User account "${fullName.trim()}" created successfully.`);
       setIsModalOpen(false);
@@ -195,6 +238,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
       setPassword('P@ssw0rd');
       setShowAddPassword(false);
       setRole(UserRole.SupportAgent);
+      setOrganizationId('');
       loadUsers();
     } catch (err: any) {
       setFormError({
@@ -216,6 +260,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
     setEditPhoneError(null);
     setEditEmailError(null);
     setEditRole(toUserRole(u.role));
+    setEditOrganizationId(u.organizationId || '');
     setEditPassword('');
     setShowEditPassword(false);
     setEditFormError(null);
@@ -232,6 +277,11 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
 
     if (!editFullName.trim()) {
       setEditFormError({ message: 'Full name is required.' });
+      return;
+    }
+
+    if (editRole === UserRole.ClientPortalUser && !editOrganizationId) {
+      setEditFormError({ message: 'Select an organization for a client portal user.' });
       return;
     }
 
@@ -289,6 +339,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
         email: editEmail.trim() || undefined,
         phoneNumber: editPhone.trim() || undefined,
         role: editRole,
+        organizationId: editOrganizationId || null,
         password: isSelf && editPassword.trim() ? editPassword : undefined,
         isActive: editingUser.isActive,
       });
@@ -389,6 +440,14 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
         return <Badge variant="primary">{UserRoleLabels[UserRole.TeamLead]}</Badge>;
       case UserRole.Director:
         return <Badge variant="purple">{UserRoleLabels[UserRole.Director]}</Badge>;
+      case UserRole.ClientPortalUser:
+        return <Badge variant="primary">{UserRoleLabels[UserRole.ClientPortalUser]}</Badge>;
+      case UserRole.MarketingLead:
+        return <Badge variant="purple">{UserRoleLabels[UserRole.MarketingLead]}</Badge>;
+      case UserRole.SocialMedia:
+      case UserRole.Sales:
+      case UserRole.CustomerRelations:
+        return <Badge variant="primary">{UserRoleLabels[roleEnum]}</Badge>;
       case UserRole.SupportAgent:
       default:
         return <Badge variant="success">{UserRoleLabels[UserRole.SupportAgent]}</Badge>;
@@ -418,6 +477,11 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
       key: 'role',
       header: 'ASSIGNED ROLE',
       render: (u) => getRoleBadge(u.role),
+    },
+    {
+      key: 'organizationName',
+      header: 'ORGANIZATION',
+      render: (u) => <span className="text-sm">{u.organizationName || '—'}</span>,
     },
     {
       key: 'isActive',
@@ -586,10 +650,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
               variant="primary"
               size="sm"
               leftIcon={<PlusIcon size={15} />}
-              onClick={() => {
-                setFormError(null);
-                setIsModalOpen(true);
-              }}
+              onClick={handleOpenCreateModal}
             >
               Create User
             </Button>
@@ -616,10 +677,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
               <Button
                 size="sm"
                 leftIcon={<PlusIcon size={14} />}
-                onClick={() => {
-                  setFormError(null);
-                  setIsModalOpen(true);
-                }}
+                onClick={handleOpenCreateModal}
               >
                 Create User
               </Button>
@@ -702,9 +760,26 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
             <Select
               label="System Role"
               value={role}
-              onChange={(e) => setRole(Number(e.target.value) as UserRole)}
+              onChange={(e) => {
+                setRole(Number(e.target.value) as UserRole);
+                setOrganizationId('');
+              }}
               options={USER_ROLE_OPTIONS}
             />
+            {role === UserRole.ClientPortalUser && (
+              <div className="user-form-full">
+                <Select
+                  label="Client Organization"
+                  required
+                  value={organizationId}
+                  onChange={(e) => setOrganizationId(e.target.value)}
+                  options={organizations
+                    .filter((organization) => organization.isActive)
+                    .map((organization) => ({ value: organization.id, label: organization.name }))}
+                  placeholder="Select an organization"
+                />
+              </div>
+            )}
             <Input
               label="Phone Number"
               type="tel"
@@ -818,6 +893,23 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
                 options={USER_ROLE_OPTIONS}
               />
             </div>
+            {(editRole === UserRole.ClientPortalUser || !!editingUser?.organizationId) && (
+              <div className="user-form-full">
+                <Select
+                  label="Client Organization"
+                  required={editRole === UserRole.ClientPortalUser}
+                  value={editOrganizationId}
+                  onChange={(e) => setEditOrganizationId(e.target.value)}
+                  options={organizations
+                    .filter((organization) => organization.isActive || organization.id === editingUser?.organizationId)
+                    .map((organization) => ({
+                      value: organization.id,
+                      label: organization.isActive ? organization.name : `${organization.name} (Inactive)`,
+                    }))}
+                  placeholder={editRole === UserRole.ClientPortalUser ? 'Select an organization' : 'No organization'}
+                />
+              </div>
+            )}
 
             {/* Admin can ONLY update his own password after user creation */}
             {editingUser?.id === currentUser?.id ? (

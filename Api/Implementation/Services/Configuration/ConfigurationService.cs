@@ -12,10 +12,13 @@ public class ConfigurationService : IConfigurationService
 {
     public const string DefaultDailyTouchpointTargetKey = "Schedules.DefaultDailyTouchpointTarget";
     public const string MaxDailyTouchpointTargetKey = "Schedules.MaxDailyTouchpointTarget";
+    public const string ContractRenewalNoticeDaysKey = "Contracts.RenewalNoticeDays";
 
     private const int DefaultTouchpointTarget = 1;
     private const int MinTouchpointTarget = 1;
     private const int MaxTouchpointTarget = 10;
+    private const int DefaultContractRenewalNoticeDays = 30;
+    private const int MaxContractRenewalNoticeDays = 3650;
 
     private readonly ApplicationDbContext _dbContext;
     private readonly ILogger<ConfigurationService> _logger;
@@ -30,11 +33,19 @@ public class ConfigurationService : IConfigurationService
     {
         var settings = await _dbContext.SystemSettings
             .AsNoTracking()
-            .Where(s => s.Key == DefaultDailyTouchpointTargetKey || s.Key == MaxDailyTouchpointTargetKey)
+            .Where(s => s.Key == DefaultDailyTouchpointTargetKey ||
+                        s.Key == MaxDailyTouchpointTargetKey ||
+                        s.Key == ContractRenewalNoticeDaysKey)
             .ToListAsync();
 
         var max = ParseSetting(settings, MaxDailyTouchpointTargetKey, MaxTouchpointTarget);
         var defaultTarget = ParseSetting(settings, DefaultDailyTouchpointTargetKey, DefaultTouchpointTarget);
+        var contractRenewalNoticeDays = ParseSetting(
+            settings,
+            ContractRenewalNoticeDaysKey,
+            DefaultContractRenewalNoticeDays,
+            0,
+            MaxContractRenewalNoticeDays);
 
         // The default can never exceed the maximum allowed by policy.
         if (defaultTarget > max)
@@ -59,6 +70,7 @@ public class ConfigurationService : IConfigurationService
         {
             DefaultDailyTouchpointTarget = defaultTarget,
             MaxDailyTouchpointTarget = max,
+            ContractRenewalNoticeDays = contractRenewalNoticeDays,
             UpdatedAt = latest != null ? DateTime.SpecifyKind(latest.UpdatedAt, DateTimeKind.Utc) : null,
             UpdatedBy = latest?.UpdatedBy,
             UpdatedByName = updatedByName
@@ -73,20 +85,24 @@ public class ConfigurationService : IConfigurationService
         }
 
         var existing = await _dbContext.SystemSettings
-            .Where(s => s.Key == DefaultDailyTouchpointTargetKey || s.Key == MaxDailyTouchpointTargetKey)
+            .Where(s => s.Key == DefaultDailyTouchpointTargetKey ||
+                        s.Key == MaxDailyTouchpointTargetKey ||
+                        s.Key == ContractRenewalNoticeDaysKey)
             .ToDictionaryAsync(s => s.Key);
 
         var now = DateTime.UtcNow;
 
         Upsert(existing, DefaultDailyTouchpointTargetKey, dto.DefaultDailyTouchpointTarget.ToString(), now, updatedByUserId);
         Upsert(existing, MaxDailyTouchpointTargetKey, dto.MaxDailyTouchpointTarget.ToString(), now, updatedByUserId);
+        Upsert(existing, ContractRenewalNoticeDaysKey, dto.ContractRenewalNoticeDays.ToString(), now, updatedByUserId);
 
         await _dbContext.SaveChangesAsync();
 
         _logger.LogInformation(
-            "Updated touchpoint scheduling configuration: default={Default}, max={Max}",
+            "Updated system configuration: default touchpoints={Default}, max touchpoints={Max}, contract notice days={ContractNoticeDays}",
             dto.DefaultDailyTouchpointTarget,
-            dto.MaxDailyTouchpointTarget);
+            dto.MaxDailyTouchpointTarget,
+            dto.ContractRenewalNoticeDays);
 
         return await GetConfigurationAsync();
     }
@@ -115,7 +131,12 @@ public class ConfigurationService : IConfigurationService
         });
     }
 
-    private static int ParseSetting(List<SystemSetting> settings, string key, int fallback)
+    private static int ParseSetting(
+        List<SystemSetting> settings,
+        string key,
+        int fallback,
+        int min = MinTouchpointTarget,
+        int max = MaxTouchpointTarget)
     {
         var raw = settings.FirstOrDefault(s => s.Key == key)?.Value;
         if (!int.TryParse(raw, out var value))
@@ -123,6 +144,6 @@ public class ConfigurationService : IConfigurationService
             return fallback;
         }
 
-        return Math.Clamp(value, MinTouchpointTarget, MaxTouchpointTarget);
+        return Math.Clamp(value, min, max);
     }
 }

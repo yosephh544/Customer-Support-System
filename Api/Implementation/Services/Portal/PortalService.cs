@@ -166,6 +166,8 @@ public class PortalService : IPortalService
 
     public async Task<TicketMessageDto> AddClientTicketMessageAsync(Guid organizationId, Guid ticketId, string userId, string message)
     {
+        await EnsureOrganizationSupportIsActiveAsync(organizationId);
+
         var ticket = await _context.Tickets.FirstOrDefaultAsync(t => t.Id == ticketId && t.OrganizationId == organizationId);
         if (ticket == null)
             throw new NotFoundException("Support ticket not found.");
@@ -193,6 +195,8 @@ public class PortalService : IPortalService
 
     public async Task<PortalServiceRequestDto> SubmitServiceRequestAsync(Guid organizationId, string userId, CreatePortalServiceRequestDto request)
     {
+        await EnsureOrganizationSupportIsActiveAsync(organizationId);
+
         var project = await _context.Projects.FirstOrDefaultAsync(p => p.Id == request.ProjectId && p.OrganizationId == organizationId);
         if (project == null)
             throw new BadRequestException("Selected project does not belong to your organization.");
@@ -227,6 +231,34 @@ public class PortalService : IPortalService
         }
 
         return await GetServiceRequestByIdAsync(serviceRequest.Id);
+    }
+
+    private async Task EnsureOrganizationSupportIsActiveAsync(Guid organizationId)
+    {
+        var organization = await _context.Organizations
+            .AsNoTracking()
+            .Where(candidate => candidate.Id == organizationId)
+            .Select(candidate => new
+            {
+                candidate.IsActive,
+                LatestContract = candidate.Contracts
+                    .OrderByDescending(contract => contract.CreatedAt)
+                    .Select(contract => new { contract.StartDate, contract.EndDate })
+                    .FirstOrDefault()
+            })
+            .FirstOrDefaultAsync();
+
+        if (organization == null || !organization.IsActive)
+        {
+            throw new ForbiddenException("Support is unavailable because this organization is inactive.");
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (organization.LatestContract != null &&
+            (today < organization.LatestContract.StartDate || today > organization.LatestContract.EndDate))
+        {
+            throw new ForbiddenException("Support is available only during the organization's active contract dates.");
+        }
     }
 
     public async Task<PortalServiceRequestDto> ReviewServiceRequestAsync(Guid requestId, ReviewPortalServiceRequestDto request, string reviewerUserId)

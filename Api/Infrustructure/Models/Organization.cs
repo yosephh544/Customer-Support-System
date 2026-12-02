@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Infrustructure.Enums;
 
 namespace Infrustructure.Models;
 
@@ -22,5 +23,7 @@ public class Organization : BaseEntity
     // Navigation Properties
     public ICollection<Project> Projects { get; set; } = new List<Project>();
     public ICollection<ContactPerson> ContactPersons { get; set; } = new List<ContactPerson>();
+    public ICollection<OrganizationServiceSubscription> ServiceSubscriptions { get; set; } = new List<OrganizationServiceSubscription>();
+    public ICollection<OrganizationContract> Contracts { get; set; } = new List<OrganizationContract>();
 }
 

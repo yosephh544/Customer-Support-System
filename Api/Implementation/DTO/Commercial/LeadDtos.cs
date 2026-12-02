@@ -140,6 +140,9 @@ public class ConvertLeadDto
 {
     public int SupportWindowMonths { get; set; } = 12;
     public string? PrimarySupportSpecialistUserId { get; set; }
+    public List<Guid> ServiceCatalogItemIds { get; set; } = new();
+    public DateOnly ContractStartDate { get; set; }
+    public DateOnly ContractEndDate { get; set; }
 }
 
 public class ConvertLeadResultDto

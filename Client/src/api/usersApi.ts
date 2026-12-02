@@ -8,6 +8,7 @@ export interface CreateUserInput {
   password: string;
   phoneNumber?: string;
   role: UserRole;
+  organizationId?: string | null;
   directPermissions?: string[];
 }
 
@@ -17,6 +18,7 @@ export interface UpdateUserInput {
   email?: string;
   phoneNumber?: string;
   role?: UserRole;
+  organizationId?: string | null;
   password?: string;
   isActive?: boolean;
 }

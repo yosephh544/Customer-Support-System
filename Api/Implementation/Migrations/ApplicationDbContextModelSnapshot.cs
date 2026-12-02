@@ -410,6 +410,74 @@ namespace Implementation.Migrations
                     b.ToTable("Organizations");
                 });
 
+            modelBuilder.Entity("Infrustructure.Models.OrganizationContract", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DocumentContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("DocumentData")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("DocumentFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("RenewalNoticeSentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "Status", "EndDate");
+
+                    b.ToTable("OrganizationContracts");
+                });
+
+            modelBuilder.Entity("Infrustructure.Models.OrganizationServiceSubscription", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ServiceCatalogItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("OrganizationId", "ServiceCatalogItemId");
+
+                    b.HasIndex("ServiceCatalogItemId");
+
+                    b.ToTable("OrganizationServiceSubscriptions");
+                });
+
             modelBuilder.Entity("Infrustructure.Models.PortalServiceRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -633,6 +701,38 @@ namespace Implementation.Migrations
                     b.HasIndex("WeeklyScheduleId");
 
                     b.ToTable("ScheduleItems");
+                });
+
+            modelBuilder.Entity("Infrustructure.Models.ServiceCatalogItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("ServiceCatalogItems");
                 });
 
             modelBuilder.Entity("Infrustructure.Models.SupportAssignment", b =>
@@ -1028,6 +1128,36 @@ namespace Implementation.Migrations
                     b.Navigation("ConvertedOrganization");
                 });
 
+            modelBuilder.Entity("Infrustructure.Models.OrganizationContract", b =>
+                {
+                    b.HasOne("Infrustructure.Models.Organization", "Organization")
+                        .WithMany("Contracts")
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("Infrustructure.Models.OrganizationServiceSubscription", b =>
+                {
+                    b.HasOne("Infrustructure.Models.Organization", "Organization")
+                        .WithMany("ServiceSubscriptions")
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Infrustructure.Models.ServiceCatalogItem", "ServiceCatalogItem")
+                        .WithMany("Subscriptions")
+                        .HasForeignKey("ServiceCatalogItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Organization");
+
+                    b.Navigation("ServiceCatalogItem");
+                });
+
             modelBuilder.Entity("Infrustructure.Models.PortalServiceRequest", b =>
                 {
                     b.HasOne("Infrustructure.Models.Lead", "GeneratedLead")
@@ -1249,7 +1379,11 @@ namespace Implementation.Migrations
                 {
                     b.Navigation("ContactPersons");
 
+                    b.Navigation("Contracts");
+
                     b.Navigation("Projects");
+
+                    b.Navigation("ServiceSubscriptions");
                 });
 
             modelBuilder.Entity("Infrustructure.Models.Project", b =>
@@ -1271,6 +1405,11 @@ namespace Implementation.Migrations
             modelBuilder.Entity("Infrustructure.Models.ScheduleItem", b =>
                 {
                     b.Navigation("Feedback");
+                });
+
+            modelBuilder.Entity("Infrustructure.Models.ServiceCatalogItem", b =>
+                {
+                    b.Navigation("Subscriptions");
                 });
 
             modelBuilder.Entity("Infrustructure.Models.Ticket", b =>

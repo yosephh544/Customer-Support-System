@@ -1,7 +1,9 @@
 using Implementation.Datas;
 using Implementation.DTO.Commercial;
 using Implementation.DTO.Common;
+using Implementation.DTO.Organizations;
 using Implementation.Exceptions;
+using Implementation.Helpers;
 using Implementation.Interfaces.Commercial;
 using Implementation.Interfaces.Notifications;
 using Infrustructure.Enums;
@@ -182,8 +184,29 @@ public class LeadService : ILeadService
         return await GetLeadByIdAsync(lead.Id);
     }
 
-    public async Task<ConvertLeadResultDto> ConvertLeadToClientAsync(Guid leadId, ConvertLeadDto request, string? currentUserId)
+    public async Task<ConvertLeadResultDto> ConvertLeadToClientAsync(
+        Guid leadId,
+        ConvertLeadDto request,
+        ContractDocumentData contractDocument,
+        string? currentUserId)
     {
+        OrganizationContractRules.ValidateDates(request.ContractStartDate, request.ContractEndDate);
+        OrganizationContractRules.ValidateDocument(contractDocument);
+        if (request.ServiceCatalogItemIds == null || request.ServiceCatalogItemIds.Count == 0)
+        {
+            throw new BadRequestException("Select at least one project or service from the catalog.");
+        }
+
+        var selectedServiceIds = request.ServiceCatalogItemIds.Distinct().ToList();
+        var selectedServices = await _context.ServiceCatalogItems
+            .Where(item => item.IsActive && selectedServiceIds.Contains(item.Id))
+            .Select(item => item.Id)
+            .ToListAsync();
+        if (selectedServices.Count != selectedServiceIds.Count)
+        {
+            throw new BadRequestException("One or more selected catalog projects or services are unavailable.");
+        }
+
         var lead = await _context.Leads.FindAsync(leadId);
         if (lead == null)
             throw new NotFoundException("Commercial lead not found.");
@@ -195,16 +218,29 @@ public class LeadService : ILeadService
         }
 
         // 1. Create Organization
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var organization = new Organization
         {
             Name = lead.OrganizationName.Trim(),
             Email = lead.Email.Trim(),
             Phone = lead.PhoneNumber.Trim(),
             Address = lead.Region.Trim(),
-            IsActive = true,
+            IsActive = request.ContractStartDate <= today && request.ContractEndDate >= today,
             CreatedAt = DateTime.UtcNow
         };
         _context.Organizations.Add(organization);
+        _context.OrganizationContracts.Add(OrganizationContractRules.Create(
+            organization.Id,
+            request.ContractStartDate,
+            request.ContractEndDate,
+            contractDocument));
+        _context.OrganizationServiceSubscriptions.AddRange(selectedServiceIds.Select(itemId =>
+            new OrganizationServiceSubscription
+            {
+                OrganizationId = organization.Id,
+                ServiceCatalogItemId = itemId,
+                AddedAt = DateTime.UtcNow
+            }));
 
         // 2. Create Primary Contact Person
         var contactPerson = new ContactPerson
@@ -304,6 +340,8 @@ public class LeadService : ILeadService
         lead.ConvertedDate = DateTime.UtcNow;
         lead.UpdatedAt = DateTime.UtcNow;
 
+        await AddOrganizationContractNotificationsAsync(organization, request);
+
         // Single atomic commit for entire customer onboarding hierarchy
         await _context.SaveChangesAsync();
 
@@ -316,8 +354,33 @@ public class LeadService : ILeadService
             ContactPersonId = contactPerson.Id,
             ContactPersonName = contactPerson.FullName,
             ModulesProvisionedCount = moduleCount,
-            Message = $"Opportunity successfully converted to Active Client Account '{organization.Name}' with 12-Month Support Window."
+            Message = $"Opportunity successfully converted to client account '{organization.Name}' with support coverage from {request.ContractStartDate:yyyy-MM-dd} to {request.ContractEndDate:yyyy-MM-dd}."
         };
+    }
+
+    private async Task AddOrganizationContractNotificationsAsync(Organization organization, ConvertLeadDto request)
+    {
+        var targetUserIds = await _context.Users
+            .AsNoTracking()
+            .Where(user => user.IsActive &&
+                (user.Role == UserRole.TeamLead || user.Role == UserRole.MarketingLead))
+            .Select(user => user.Id)
+            .Distinct()
+            .ToListAsync();
+
+        var notificationMessage =
+            $"'{organization.Name}' was onboarded with support coverage from {request.ContractStartDate:yyyy-MM-dd} to {request.ContractEndDate:yyyy-MM-dd}.";
+        _context.Notifications.AddRange(targetUserIds.Select(userId => new Notification
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            Title = "New Customer Contract",
+            Message = notificationMessage,
+            Type = "ContractCreated",
+            RelatedEntityId = organization.Id.ToString(),
+            IsRead = false,
+            CreatedAt = DateTime.UtcNow
+        }));
     }
 
     public async Task<LeadPipelineSummaryDto> GetPipelineSummaryAsync()

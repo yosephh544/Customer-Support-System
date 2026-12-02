@@ -123,6 +123,7 @@ builder.Services.AddScoped<IPortalService, PortalService>();
 
 // Automatic rescheduling of missed (pending/skipped) touchpoints
 builder.Services.AddHostedService<TouchpointRescheduleWorker>();
+builder.Services.AddHostedService<OrganizationContractLifecycleWorker>();
 
 // 6. CORS for Frontend Client (production and development)
 var allowedHosts = builder.Configuration["AllowedHosts"]?.Split([','], StringSplitOptions.RemoveEmptyEntries)

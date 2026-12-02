@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { leadsApi } from '../../api/commercialApi';
+import { organizationsApi } from '../../api/organizationsApi';
 import { usersApi } from '../../api/usersApi';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { Alert } from '../common/Alert';
 import { Badge } from '../common/Badge';
-import type { ConvertLeadResult, Lead, UserProfile } from '../../types';
+import type { ConvertLeadResult, Lead, ServiceCatalogItem, UserProfile } from '../../types';
 
 interface ConvertLeadModalProps {
   lead: Lead | null;
@@ -23,31 +24,57 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
   const [supportWindowMonths, setSupportWindowMonths] = useState(12);
   const [specialistUserId, setSpecialistUserId] = useState('');
   const [specialists, setSpecialists] = useState<UserProfile[]>([]);
+  const [serviceCatalog, setServiceCatalog] = useState<ServiceCatalogItem[]>([]);
+  const [serviceCatalogItemIds, setServiceCatalogItemIds] = useState<string[]>([]);
+  const [contractStartDate, setContractStartDate] = useState('');
+  const [contractEndDate, setContractEndDate] = useState('');
+  const [contractDocument, setContractDocument] = useState<File | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ConvertLeadResult | null>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setResult(null);
-      setError(null);
-      loadSpecialists();
-    }
+    if (!isOpen) return;
+    let isCurrent = true;
+    const loadOnboardingOptions = async () => {
+      try {
+        const [users, catalog] = await Promise.all([
+          usersApi.getUsers({ pageSize: 100 }),
+          organizationsApi.getServiceCatalog(),
+        ]);
+        if (!isCurrent) return;
+        setSpecialists(users.items || []);
+        setServiceCatalog(catalog.filter((item) => item.isActive));
+      } catch (err) {
+        if (isCurrent) setError(getErrorMessage(err, 'Failed to load onboarding options.'));
+      }
+    };
+    void loadOnboardingOptions();
+    return () => {
+      isCurrent = false;
+    };
   }, [isOpen]);
 
-  const loadSpecialists = async () => {
-    try {
-      const res = await usersApi.getUsers({ pageSize: 100 });
-      setSpecialists(res.items || []);
-    } catch {
-      // Non-critical
-    }
+  const resetAndClose = () => {
+    setResult(null);
+    setError(null);
+    setSupportWindowMonths(12);
+    setSpecialistUserId('');
+    setServiceCatalogItemIds([]);
+    setContractStartDate('');
+    setContractEndDate('');
+    setContractDocument(null);
+    onClose();
   };
 
   const handleConvert = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!lead) return;
+    if (!lead || !contractDocument) return;
+    if (serviceCatalogItemIds.length === 0) {
+      setError('Select at least one project or service.');
+      return;
+    }
 
     setIsLoading(true);
     setError(null);
@@ -55,11 +82,15 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
       const res = await leadsApi.convertToClient(lead.id, {
         supportWindowMonths,
         primarySupportSpecialistUserId: specialistUserId || undefined,
+        serviceCatalogItemIds,
+        contractStartDate,
+        contractEndDate,
+        contractDocument,
       });
       setResult(res);
       onLeadConverted();
-    } catch (err: any) {
-      setError(err.message || 'Failed to convert lead to customer organization.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to convert lead to customer organization.'));
     } finally {
       setIsLoading(false);
     }
@@ -70,9 +101,9 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={resetAndClose}
       title="1-Click Lead-to-Client Onboarding"
-      description="Automates customer organization creation, primary contact provisioning, and project initialization."
+      description="Creates the organization, assigns its catalog services, records the signed contract, and provisions its primary contact and project."
       size="md"
     >
       {result ? (
@@ -96,10 +127,11 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
             <div><strong>Primary Contact:</strong> {result.contactPersonName}</div>
             <div><strong>Modules Deployed:</strong> {result.modulesProvisionedCount} active module(s)</div>
             <div><strong>Warranty Coverage:</strong> {supportWindowMonths} Months Active Support Window</div>
+            <div><strong>Contract Coverage:</strong> {contractStartDate} to {contractEndDate}</div>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
-            <Button variant="primary" size="sm" onClick={onClose}>
+            <Button variant="primary" size="sm" onClick={resetAndClose}>
               Done & View Pipeline
             </Button>
           </div>
@@ -137,6 +169,66 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
 
           {/* Support Window Months */}
           <div>
+            <label className="form-label text-xs" htmlFor="lead-service-catalog">Projects / Services *</label>
+            <select
+              id="lead-service-catalog"
+              className="form-input w-full"
+              style={{ width: '100%', minHeight: '90px', fontSize: '0.85rem' }}
+              multiple
+              required
+              value={serviceCatalogItemIds}
+              onChange={(e) => setServiceCatalogItemIds(
+                Array.from(e.target.selectedOptions, (option) => option.value)
+              )}
+            >
+              {serviceCatalog.map((item) => (
+                <option key={item.id} value={item.id}>{item.name}</option>
+              ))}
+            </select>
+            {serviceCatalog.length === 0 && (
+              <div className="text-xs text-red-600">Add an active project or service to the catalog before conversion.</div>
+            )}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div>
+              <label className="form-label text-xs" htmlFor="lead-contract-start">Contract starts *</label>
+              <input
+                id="lead-contract-start"
+                type="date"
+                className="form-input w-full"
+                value={contractStartDate}
+                onChange={(e) => setContractStartDate(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label className="form-label text-xs" htmlFor="lead-contract-end">Contract ends *</label>
+              <input
+                id="lead-contract-end"
+                type="date"
+                className="form-input w-full"
+                value={contractEndDate}
+                onChange={(e) => setContractEndDate(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="form-label text-xs" htmlFor="lead-contract-document">Signed contract (PDF or image) *</label>
+            <input
+              id="lead-contract-document"
+              type="file"
+              className="form-input w-full"
+              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+              onChange={(e) => setContractDocument(e.target.files?.[0] || null)}
+              required
+            />
+            <div className="text-xs">Maximum file size: 10 MB.</div>
+          </div>
+
+          <div>
             <label className="form-label text-xs">Included Warranty / Support Window (Months) *</label>
             <select
               className="form-input w-full"
@@ -172,7 +264,7 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
 
           {/* Actions */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' }}>
-            <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={isLoading}>
+            <Button type="button" variant="outline" size="sm" onClick={resetAndClose} disabled={isLoading}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" size="sm" isLoading={isLoading}>
@@ -184,3 +276,7 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
     </Modal>
   );
 };
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}

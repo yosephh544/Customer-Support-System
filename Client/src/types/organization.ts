@@ -7,9 +7,23 @@ export interface Organization {
   phoneNumber?: string;
   address?: string;
   projectCount: number;
+  serviceCatalogItemIds: string[];
+  serviceNames: string[];
+  currentContractId?: string;
+  contractStartDate?: string;
+  contractEndDate?: string;
+  contractFileName?: string;
+  contractStatus?: string;
   createdAt: string;
   updatedAt?: string;
   projects?: Project[];
+}
+
+export interface ServiceCatalogItem {
+  id: string;
+  name: string;
+  description?: string;
+  isActive: boolean;
 }
 
 export type ProjectStatus = 1 | 2 | 3 | 4 | 5 | 'Active' | 'Maintenance' | 'OnHold' | 'Completed' | 'Archived' | string;

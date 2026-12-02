@@ -8,11 +8,12 @@ import { Pagination } from '../../components/common/Pagination';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { Input } from '../../components/common/Input';
+import { Select } from '../../components/common/Select';
 import { Badge } from '../../components/common/Badge';
 import { Alert } from '../../components/common/Alert';
 import { PlusIcon, EditIcon, TrashIcon, BuildingIcon, PdfIcon } from '../../components/icons/Icons';
 import { exportToPdf } from '../../utils/exportUtils';
-import type { Organization } from '../../types';
+import type { Organization, ServiceCatalogItem } from '../../types';
 import { validateEmail, validatePhone, sanitizePhoneInput } from '../../utils/validation';
 
 export interface OrganizationsPageProps {
@@ -21,6 +22,7 @@ export interface OrganizationsPageProps {
 
 export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly = false }) => {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [serviceCatalog, setServiceCatalog] = useState<ServiceCatalogItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -29,6 +31,7 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
 
   // Notifications & error states
   const [pageError, setPageError] = useState<{ message: string; details?: string[] } | null>(null);
+  const [serviceCatalogError, setServiceCatalogError] = useState<{ message: string; details?: string[] } | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Modal states
@@ -41,12 +44,24 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
   const [emailError, setEmailError] = useState<string | null>(null);
   const [address, setAddress] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [contractStartDate, setContractStartDate] = useState('');
+  const [contractEndDate, setContractEndDate] = useState('');
+  const [contractDocument, setContractDocument] = useState<File | null>(null);
+  const [contractFileInputKey, setContractFileInputKey] = useState(0);
   const [formError, setFormError] = useState<{ message: string; details?: string[] } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Delete confirm dialog
   const [orgToDelete, setOrgToDelete] = useState<Organization | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isCatalogModalOpen, setIsCatalogModalOpen] = useState(false);
+  const [catalogEditingItem, setCatalogEditingItem] = useState<ServiceCatalogItem | null>(null);
+  const [catalogName, setCatalogName] = useState('');
+  const [catalogDescription, setCatalogDescription] = useState('');
+  const [catalogItemIsActive, setCatalogItemIsActive] = useState(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [isCatalogSaving, setIsCatalogSaving] = useState(false);
 
   const loadOrganizations = async () => {
     setIsLoading(true);
@@ -73,6 +88,24 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
     loadOrganizations();
   }, [page, pageSize, searchTerm]);
 
+  const loadServiceCatalog = async () => {
+    try {
+      setServiceCatalog(await organizationsApi.getServiceCatalog(true));
+      setServiceCatalogError(null);
+    } catch (err: any) {
+      setServiceCatalogError({
+        message: err.message || 'Failed to load project and service catalog.',
+        details: err.errors,
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (!readOnly) {
+      loadServiceCatalog();
+    }
+  }, [readOnly]);
+
   const handleOpenCreateModal = () => {
     setEditingOrg(null);
     setName('');
@@ -82,6 +115,11 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
     setEmailError(null);
     setAddress('');
     setIsActive(true);
+    setSelectedServiceIds([]);
+    setContractStartDate('');
+    setContractEndDate('');
+    setContractDocument(null);
+    setContractFileInputKey((key) => key + 1);
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -95,6 +133,11 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
     setEmailError(null);
     setAddress(org.address || '');
     setIsActive(org.isActive);
+    setSelectedServiceIds(org.serviceCatalogItemIds || []);
+    setContractStartDate(org.contractStartDate || '');
+    setContractEndDate(org.contractEndDate || '');
+    setContractDocument(null);
+    setContractFileInputKey((key) => key + 1);
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -130,7 +173,36 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
       }
     }
 
+    if (!editingOrg && (!contractStartDate || !contractEndDate || !contractDocument)) {
+      setFormError({ message: 'Contract start date, end date, and contract document are required.' });
+      return;
+    }
+
+    if (!editingOrg && selectedServiceIds.length === 0) {
+      setFormError({ message: 'Select at least one project or service from the catalog.' });
+      return;
+    }
+
+    if (editingOrg &&
+        !contractDocument &&
+        (contractStartDate !== (editingOrg.contractStartDate || '') ||
+         contractEndDate !== (editingOrg.contractEndDate || ''))) {
+      setFormError({ message: 'Upload a replacement contract when changing contract dates.' });
+      return;
+    }
+
+    if (contractStartDate && contractEndDate && contractStartDate > contractEndDate) {
+      setFormError({ message: 'Contract start date must be on or before its end date.' });
+      return;
+    }
+
+    if (contractDocument && contractDocument.size > 10 * 1024 * 1024) {
+      setFormError({ message: 'Contract document must be no larger than 10 MB.' });
+      return;
+    }
+
     setIsSubmitting(true);
+    let organizationProfileSaved = false;
     try {
       if (editingOrg) {
         await organizationsApi.updateOrganization(editingOrg.id, {
@@ -139,25 +211,48 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
           phone: phone.trim() || undefined,
           address: address.trim() || undefined,
           isActive,
+          serviceCatalogItemIds: selectedServiceIds,
         });
-        setSuccessMessage(`Organization "${name.trim()}" updated successfully.`);
+        organizationProfileSaved = true;
+        if (contractDocument) {
+          if (!contractStartDate || !contractEndDate) {
+            throw new Error('Provide both contract dates before uploading a replacement contract.');
+          }
+          await organizationsApi.renewContract(editingOrg.id, {
+            contractStartDate,
+            contractEndDate,
+            contractDocument,
+          });
+          setSuccessMessage(`Organization "${name.trim()}" updated and contract renewed successfully.`);
+        } else {
+          setSuccessMessage(`Organization "${name.trim()}" updated successfully.`);
+        }
       } else {
-        await organizationsApi.createOrganization({
+        await organizationsApi.createOrganizationWithContract({
           name: name.trim(),
           email: email.trim() || undefined,
           phone: phone.trim() || undefined,
           address: address.trim() || undefined,
           isActive,
+          serviceCatalogItemIds: selectedServiceIds,
+          contractStartDate,
+          contractEndDate,
+          contractDocument: contractDocument!,
         });
-        setSuccessMessage(`Organization "${name.trim()}" registered successfully.`);
+        setSuccessMessage(`Organization "${name.trim()}" and its support contract registered successfully.`);
       }
       setIsModalOpen(false);
       loadOrganizations();
     } catch (err: any) {
       setFormError({
-        message: err.message || 'Failed to save organization.',
+        message: organizationProfileSaved
+          ? `Organization details were saved, but contract renewal failed: ${err.message || 'Please try again.'}`
+          : err.message || (editingOrg ? 'Failed to save organization.' : 'Failed to register organization.'),
         details: err.errors,
       });
+      if (organizationProfileSaved) {
+        loadOrganizations();
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -182,6 +277,67 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
       });
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const handleDownloadContract = async (org: Organization) => {
+    if (!org.currentContractId) return;
+    try {
+      const file = await organizationsApi.getContractDocument(org.id, org.currentContractId);
+      const fileUrl = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = fileUrl;
+      link.download = org.contractFileName || 'organization-contract';
+      link.click();
+      URL.revokeObjectURL(fileUrl);
+    } catch (err: any) {
+      setPageError({
+        message: err.message || 'Failed to download organization contract.',
+        details: err.errors,
+      });
+    }
+  };
+
+  const handleEditCatalogItem = (item: ServiceCatalogItem) => {
+    setCatalogEditingItem(item);
+    setCatalogName(item.name);
+    setCatalogDescription(item.description || '');
+    setCatalogItemIsActive(item.isActive);
+    setCatalogError(null);
+  };
+
+  const handleSaveCatalogItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCatalogError(null);
+    if (!catalogName.trim()) {
+      setCatalogError('A project or service name is required.');
+      return;
+    }
+
+    setIsCatalogSaving(true);
+    try {
+      if (catalogEditingItem) {
+        await organizationsApi.updateServiceCatalogItem(catalogEditingItem.id, {
+          name: catalogName.trim(),
+          description: catalogDescription.trim() || undefined,
+          isActive: catalogItemIsActive,
+        });
+      } else {
+        await organizationsApi.createServiceCatalogItem({
+          name: catalogName.trim(),
+          description: catalogDescription.trim() || undefined,
+        });
+      }
+
+      setCatalogName('');
+      setCatalogDescription('');
+      setCatalogItemIsActive(true);
+      setCatalogEditingItem(null);
+      await loadServiceCatalog();
+    } catch (err: any) {
+      setCatalogError(err.message || 'Failed to save project or service.');
+    } finally {
+      setIsCatalogSaving(false);
     }
   };
 
@@ -218,6 +374,25 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
       ),
     },
     {
+      key: 'serviceNames',
+      header: 'CONTRACTED SERVICES',
+      render: (o) => <span className="text-sm">{o.serviceNames?.join(', ') || '—'}</span>,
+    },
+    {
+      key: 'contractEndDate',
+      header: 'CONTRACT ENDS',
+      render: (o) => (
+        <div>
+          <div className="text-sm">{o.contractEndDate || '—'}</div>
+          {o.contractStatus && (
+            <Badge variant={o.contractStatus === 'Current' ? 'success' : 'neutral'} size="sm">
+              {o.contractStatus}
+            </Badge>
+          )}
+        </div>
+      ),
+    },
+    {
       key: 'isActive',
       header: 'STATUS',
       render: (o) => (
@@ -234,6 +409,16 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
             align: 'right' as const,
             render: (o: Organization) => (
               <div className="action-buttons-cell">
+                {o.currentContractId && (
+                  <button
+                    type="button"
+                    className="icon-action-btn"
+                    onClick={() => handleDownloadContract(o)}
+                    title="Download contract"
+                  >
+                    <PdfIcon size={14} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="icon-action-btn"
@@ -298,6 +483,23 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
           </h2>
         </div>
 
+        {!readOnly && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setCatalogEditingItem(null);
+              setCatalogName('');
+              setCatalogDescription('');
+              setCatalogItemIsActive(true);
+              setCatalogError(null);
+              setIsCatalogModalOpen(true);
+            }}
+          >
+            Manage Project / Service Catalog
+          </Button>
+        )}
+
         <Button
           variant="outline"
           size="sm"
@@ -327,6 +529,20 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
           action={
             <Button size="sm" variant="outline" onClick={loadOrganizations}>
               Retry Connection
+            </Button>
+          }
+        />
+      )}
+
+      {serviceCatalogError && (
+        <Alert
+          variant="error"
+          message={serviceCatalogError.message}
+          details={serviceCatalogError.details}
+          onClose={() => setServiceCatalogError(null)}
+          action={
+            <Button size="sm" variant="outline" onClick={loadServiceCatalog}>
+              Retry Catalog
             </Button>
           }
         />
@@ -448,6 +664,69 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
             value={address}
             onChange={(e) => setAddress(e.target.value)}
           />
+          <Select
+            label="Projects / Services Included"
+            multiple
+            size={4}
+            value={selectedServiceIds}
+            onChange={(e) => setSelectedServiceIds(
+              Array.from(e.currentTarget.selectedOptions, (option) => option.value)
+            )}
+            options={serviceCatalog
+              .filter((item) => item.isActive || selectedServiceIds.includes(item.id))
+              .map((item) => ({
+                value: item.id,
+                label: item.isActive ? item.name : `${item.name} (Inactive)`,
+              }))}
+            helperText="Choose catalog items covered by this organization’s agreement. Hold Ctrl or Command to select multiple."
+          />
+          <div className="config-section-heading mt-3">
+            <div>
+              <h3 className="config-section-title">Support Contract</h3>
+              <p className="config-section-description">
+                Renewal notices go to linked client portal users, Marketing Leads, and Support Team Leads.
+                Support access ends automatically when the contract expires.
+              </p>
+            </div>
+          </div>
+          <div className="user-form-grid">
+            <Input
+              label={editingOrg ? 'Replacement contract from' : 'Contract from'}
+              type="date"
+              required={!editingOrg}
+              value={contractStartDate}
+              onChange={(e) => setContractStartDate(e.target.value)}
+            />
+            <Input
+              label={editingOrg ? 'Replacement contract to' : 'Contract to'}
+              type="date"
+              required={!editingOrg}
+              value={contractEndDate}
+              onChange={(e) => setContractEndDate(e.target.value)}
+            />
+          </div>
+          <Input
+            key={contractFileInputKey}
+            label={editingOrg ? 'Replacement Contract Document (Optional)' : 'Contract Document'}
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+            required={!editingOrg}
+            onChange={(e) => setContractDocument(e.target.files?.[0] || null)}
+            helperText={editingOrg
+              ? `Upload a new PDF or image to renew. Current document: ${editingOrg.contractFileName || 'none'}`
+              : 'Required. PDF, PNG, or JPEG, up to 10 MB.'}
+          />
+          {editingOrg?.currentContractId && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleDownloadContract(editingOrg)}
+              className="mb-3"
+            >
+              <PdfIcon size={14} /> Download Current Contract
+            </Button>
+          )}
           {editingOrg && (
             <div className="form-group">
               <label className="checkbox-label mt-2">
@@ -480,6 +759,93 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={isCatalogModalOpen}
+        onClose={() => setIsCatalogModalOpen(false)}
+        title="Project / Service Catalog"
+        description="Maintain reusable project or service offerings that can be included in organization contracts."
+      >
+        {catalogError && (
+          <Alert
+            variant="error"
+            message={catalogError}
+            onClose={() => setCatalogError(null)}
+          />
+        )}
+        <form onSubmit={handleSaveCatalogItem}>
+          <Input
+            label="Offering Name"
+            required
+            maxLength={150}
+            value={catalogName}
+            onChange={(e) => setCatalogName(e.target.value)}
+          />
+          <Input
+            label="Description"
+            maxLength={500}
+            value={catalogDescription}
+            onChange={(e) => setCatalogDescription(e.target.value)}
+          />
+          {catalogEditingItem && (
+            <label className="checkbox-label mb-3">
+              <input
+                type="checkbox"
+                checked={catalogItemIsActive}
+                onChange={(e) => setCatalogItemIsActive(e.target.checked)}
+              />
+              <span>Available for new contracts</span>
+            </label>
+          )}
+          <div className="modal-actions-right mb-3">
+            {catalogEditingItem && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setCatalogEditingItem(null);
+                  setCatalogName('');
+                  setCatalogDescription('');
+                  setCatalogItemIsActive(true);
+                  setCatalogError(null);
+                }}
+              >
+                Add Another
+              </Button>
+            )}
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              isLoading={isCatalogSaving}
+            >
+              {catalogEditingItem ? 'Save Offering' : 'Add to Catalog'}
+            </Button>
+          </div>
+        </form>
+        <div className="catalog-item-list">
+          {serviceCatalog.length === 0 ? (
+            <p className="text-sm text-muted">No catalog entries yet.</p>
+          ) : serviceCatalog.map((item) => (
+            <div key={item.id} className="page-header-row flex-wrap gap-2 py-2">
+              <div>
+                <strong>{item.name}</strong>
+                {item.description && <div className="text-xs text-muted">{item.description}</div>}
+                {!item.isActive && <Badge variant="neutral" size="sm">Inactive</Badge>}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => handleEditCatalogItem(item)}
+              >
+                <EditIcon size={14} /> Edit
+              </Button>
+            </div>
+          ))}
+        </div>
       </Modal>
 
       {/* --- Delete Organization Confirmation Dialog --- */}

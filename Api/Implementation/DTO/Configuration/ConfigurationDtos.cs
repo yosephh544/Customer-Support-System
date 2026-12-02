@@ -8,6 +8,8 @@ public class SystemConfigurationDto
 
     public int MaxDailyTouchpointTarget { get; set; } = 10;
 
+    public int ContractRenewalNoticeDays { get; set; } = 30;
+
     public DateTime? UpdatedAt { get; set; }
 
     public string? UpdatedBy { get; set; }
@@ -22,4 +24,7 @@ public class UpdateSystemConfigurationDto
 
     [Range(1, 10)]
     public int MaxDailyTouchpointTarget { get; set; } = 10;
+
+    [Range(0, 3650)]
+    public int ContractRenewalNoticeDays { get; set; } = 30;
 }

@@ -150,9 +150,10 @@ export async function request<T>(
   options: RequestInit = {}
 ): Promise<T> {
   const token = localStorage.getItem('auth_token');
+  const isFormData = options.body instanceof FormData;
 
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
     ...(options.headers as Record<string, string>),
   };
 
@@ -235,6 +236,12 @@ export const api = {
       body: body ? JSON.stringify(body) : undefined,
     }),
 
+  postForm: <T>(url: string, body: FormData) =>
+    request<T>(url, {
+      method: 'POST',
+      body,
+    }),
+
   put: <T>(url: string, body?: any) =>
     request<T>(url, {
       method: 'PUT',
@@ -252,3 +259,18 @@ export const api = {
       method: 'DELETE',
     }),
 };
+
+export async function downloadFile(endpoint: string): Promise<Blob> {
+  const token = localStorage.getItem('auth_token');
+  const response = await fetch(resolveApiUrl(endpoint), {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
+  if (!response.ok) {
+    const raw = await response.json().catch(() => null);
+    const { message, errors } = parseApiError(raw, response.status, response.statusText);
+    throw new ApiError(message, response.status, errors);
+  }
+
+  return response.blob();
+}

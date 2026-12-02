@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Implementation.DTO.Common;
 using Implementation.DTO.Projects;
+using Infrustructure.Enums;
 
 namespace Implementation.DTO.Organizations;
 
@@ -13,8 +14,38 @@ public class OrganizationSummaryDto
     public string? Phone { get; set; }
     public string? Address { get; set; }
     public int ProjectCount { get; set; }
+    public List<Guid> ServiceCatalogItemIds { get; set; } = new();
+    public List<string> ServiceNames { get; set; } = new();
+    public Guid? CurrentContractId { get; set; }
+    public DateOnly? ContractStartDate { get; set; }
+    public DateOnly? ContractEndDate { get; set; }
+    public string? ContractFileName { get; set; }
+    public OrganizationContractStatus? ContractStatus { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
+}
+
+public class ServiceCatalogItemDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public bool IsActive { get; set; }
+}
+
+public class CreateServiceCatalogItemDto
+{
+    [Required]
+    [MaxLength(150)]
+    public string Name { get; set; } = string.Empty;
+
+    [MaxLength(500)]
+    public string? Description { get; set; }
+}
+
+public class UpdateServiceCatalogItemDto : CreateServiceCatalogItemDto
+{
+    public bool IsActive { get; set; }
 }
 
 public class OrganizationDetailsDto : OrganizationSummaryDto
@@ -40,6 +71,8 @@ public class CreateOrganizationDto
 
     [MaxLength(250)]
     public string? Address { get; set; }
+
+    public List<Guid> ServiceCatalogItemIds { get; set; } = new();
 }
 
 public class UpdateOrganizationDto
@@ -60,6 +93,50 @@ public class UpdateOrganizationDto
 
     [MaxLength(250)]
     public string? Address { get; set; }
+
+    public List<Guid>? ServiceCatalogItemIds { get; set; }
+}
+
+public class CreateOrganizationWithContractDto : CreateOrganizationDto
+{
+    [Required]
+    public DateOnly ContractStartDate { get; set; }
+
+    [Required]
+    public DateOnly ContractEndDate { get; set; }
+
+}
+
+public class RenewOrganizationContractDto
+{
+    [Required]
+    public DateOnly ContractStartDate { get; set; }
+
+    [Required]
+    public DateOnly ContractEndDate { get; set; }
+}
+
+public class ContractDocumentData
+{
+    public byte[] Content { get; set; } = Array.Empty<byte>();
+    public string FileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = string.Empty;
+}
+
+public class ContractDocumentDto : ContractDocumentData
+{
+    public Guid ContractId { get; set; }
+    public DateOnly StartDate { get; set; }
+    public DateOnly EndDate { get; set; }
+}
+
+public class OrganizationContractDto
+{
+    public Guid Id { get; set; }
+    public DateOnly StartDate { get; set; }
+    public DateOnly EndDate { get; set; }
+    public string DocumentFileName { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
 }
 
 public class OrganizationFilterRequest : PaginationRequest
