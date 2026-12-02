@@ -219,10 +219,10 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
             {/* Ethiopian Working Hours SLA Gauge */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: ticket.slaBreached ? '#ef4444' : '#10b981' }}>
-                  {ticket.slaBreached ? '⚠️ SLA BREACHED' : '⏱️ SLA ACTIVE (UTC+3)'}
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: ticket.slaBreached ? 'var(--status-red)' : 'var(--status-green)' }}>
+                  {ticket.slaBreached ? 'SLA breached' : 'SLA active (UTC+3)'}
                 </div>
-                <div style={{ fontSize: '0.7rem', color: '#6b7280' }}>
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                   Deadline: {new Date(ticket.slaDeadline).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                   {' '}({ticket.remainingWorkingHours > 0 ? `${ticket.remainingWorkingHours}h remaining` : 'Breached'})
                 </div>
@@ -231,7 +231,7 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
                 style={{
                   width: '60px',
                   height: '6px',
-                  backgroundColor: '#e5e7eb',
+                  backgroundColor: 'var(--border)',
                   borderRadius: '3px',
                   overflow: 'hidden',
                 }}
@@ -240,7 +240,7 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
                   style={{
                     height: '100%',
                     width: `${Math.min(100, ticket.slaConsumedPercent)}%`,
-                    backgroundColor: ticket.slaBreached ? '#ef4444' : ticket.slaConsumedPercent > 75 ? '#f59e0b' : '#10b981',
+                    backgroundColor: ticket.slaBreached ? 'var(--status-red)' : ticket.slaConsumedPercent > 75 ? 'var(--status-amber)' : 'var(--status-green)',
                   }}
                 />
               </div>
@@ -262,7 +262,7 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
               }}
             >
               <div>
-                <strong>💳 Out of Warranty Window:</strong> This project's complimentary support period has expired. Standard hourly billing applies:
+                <strong>Out of warranty window:</strong> This project's complimentary support period has expired. Standard hourly billing applies:
                 <span className="font-semibold text-primary ml-1">{ticket.outOfScopeQuoteETB?.toLocaleString()} ETB / hr</span>.
               </div>
               <Badge variant="purple">{ticket.outOfScopeQuoteApproved ? 'Quote Approved' : 'Quote Pending'}</Badge>
@@ -278,10 +278,10 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
                 backgroundColor: 'rgba(245, 158, 11, 0.08)',
                 border: '1px solid rgba(245, 158, 11, 0.2)',
                 fontSize: '0.78rem',
-                color: '#b45309',
+                color: 'var(--status-amber)',
               }}
             >
-              ⚡ <strong>Proactive Escalation Bridge:</strong> This reactive ticket was automatically spawned from a high-severity proactive customer touchpoint visit.
+              <strong>Proactive escalation bridge:</strong> This reactive ticket was automatically spawned from a high-severity proactive customer touchpoint visit.
             </div>
           )}
 
@@ -294,8 +294,8 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
                 style={{
                   padding: '14px',
                   borderRadius: '8px',
-                  border: '1px solid var(--border-color, #e5e7eb)',
-                  backgroundColor: 'var(--card-bg, #ffffff)',
+                  border: '1px solid var(--border)',
+                  backgroundColor: 'var(--bg-card)',
                 }}
               >
                 <h4 style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: '8px' }}>Customer & Scope</h4>
@@ -317,12 +317,12 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
                 style={{
                   padding: '14px',
                   borderRadius: '8px',
-                  border: '1px solid var(--border-color, #e5e7eb)',
-                  backgroundColor: 'var(--card-bg, #ffffff)',
+                  border: '1px solid var(--border)',
+                  backgroundColor: 'var(--bg-card)',
                 }}
               >
                 <h4 style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: '8px' }}>Issue Description</h4>
-                <div style={{ fontSize: '0.82rem', whiteSpace: 'pre-wrap', color: 'var(--text-color, #374151)' }}>
+                <div style={{ fontSize: '0.82rem', whiteSpace: 'pre-wrap', color: 'var(--text-secondary)' }}>
                   {ticket.description}
                 </div>
               </div>
@@ -332,8 +332,8 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
                 style={{
                   padding: '14px',
                   borderRadius: '8px',
-                  border: '1px solid var(--border-color, #e5e7eb)',
-                  backgroundColor: 'var(--card-bg, #ffffff)',
+                  border: '1px solid var(--border)',
+                  backgroundColor: 'var(--bg-card)',
                 }}
               >
                 <h4 style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: '12px' }}>Triage & Assignment</h4>
@@ -391,7 +391,7 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
                         onClick={() => setIsResolving(true)}
                         style={{ width: '100%', justifyContent: 'center' }}
                       >
-                        ✓ Mark as Resolved
+                        Mark as resolved
                       </Button>
                     ) : (
                       <form onSubmit={handleResolveTicket} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -438,16 +438,16 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
                 flexDirection: 'column',
                 height: '100%',
                 maxHeight: '520px',
-                border: '1px solid var(--border-color, #e5e7eb)',
+                border: '1px solid var(--border)',
                 borderRadius: '8px',
-                backgroundColor: 'var(--card-bg, #ffffff)',
+                backgroundColor: 'var(--bg-card)',
                 overflow: 'hidden',
               }}
             >
               <div
                 style={{
                   padding: '10px 14px',
-                  borderBottom: '1px solid var(--border-color, #e5e7eb)',
+                  borderBottom: '1px solid var(--border)',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
@@ -469,7 +469,7 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
                 }}
               >
                 {messages.length === 0 ? (
-                  <div style={{ textAlign: 'center', color: '#9ca3af', margin: 'auto', fontSize: '0.8rem' }}>
+                  <div style={{ textAlign: 'center', color: 'var(--text-light)', margin: 'auto', fontSize: '0.8rem' }}>
                     No messages yet. Post a resolution update or internal team note below.
                   </div>
                 ) : (
@@ -479,8 +479,8 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
                       style={{
                         padding: '10px 12px',
                         borderRadius: '6px',
-                        backgroundColor: m.isInternalNote ? 'rgba(254, 243, 199, 0.45)' : 'rgba(243, 244, 246, 0.7)',
-                        border: m.isInternalNote ? '1px solid #fde68a' : '1px solid #e5e7eb',
+                        backgroundColor: m.isInternalNote ? 'var(--status-amber-bg)' : 'var(--bg-secondary-surface)',
+                        border: m.isInternalNote ? '1px solid var(--status-amber-border)' : '1px solid var(--border)',
                         fontSize: '0.82rem',
                       }}
                     >
@@ -493,15 +493,15 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ fontWeight: 600, color: '#1f2937' }}>{m.senderName}</span>
+                          <span style={{ fontWeight: 600, color: 'var(--text-dark)' }}>{m.senderName}</span>
                           <span className="text-xs text-muted">({m.senderRole})</span>
                           {m.isInternalNote && <Badge variant="warning" size="sm">Internal Note</Badge>}
                         </div>
-                        <span style={{ fontSize: '0.7rem', color: '#9ca3af' }}>
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-light)' }}>
                           {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
-                      <div style={{ whiteSpace: 'pre-wrap', color: '#374151' }}>{m.message}</div>
+                      <div style={{ whiteSpace: 'pre-wrap', color: 'var(--text-secondary)' }}>{m.message}</div>
                     </div>
                   ))
                 )}
@@ -512,8 +512,8 @@ export const TicketDetailsModal: React.FC<TicketDetailsModalProps> = ({
                 onSubmit={handleSendMessage}
                 style={{
                   padding: '10px 14px',
-                  borderTop: '1px solid var(--border-color, #e5e7eb)',
-                  backgroundColor: 'var(--input-bg, #f9fafb)',
+                  borderTop: '1px solid var(--border)',
+                  backgroundColor: 'var(--bg-input)',
                 }}
               >
                 <textarea

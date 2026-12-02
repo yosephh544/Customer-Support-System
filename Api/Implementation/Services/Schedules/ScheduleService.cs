@@ -398,7 +398,7 @@ public class ScheduleService : IScheduleService
                         WeeklyScheduleId = schedule.Id,
                         AssignedUserId = assignment.UserId,
                         ContactPersonId = contact.Id,
-                        ScheduledDate = day.AddHours(9 + slot), // 9:00 AM, 10:00 AM, ... per daily slot
+                        ScheduledDate = day.AddHours(configuration.TouchpointStartHour + slot), // one hour per daily slot
                         Status = ScheduleItemStatus.Pending,
                         Notes = null,
                         CreatedAt = DateTime.UtcNow

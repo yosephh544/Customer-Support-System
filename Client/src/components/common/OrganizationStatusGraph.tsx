@@ -108,12 +108,12 @@ export const OrganizationStatusGraph: React.FC<OrganizationStatusGraphProps> = (
             <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 130 130">
               <defs>
                 <linearGradient id="orgActiveGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#10b981" />
-                  <stop offset="100%" stopColor="#059669" />
+                  <stop offset="0%" stopColor="var(--status-green)" />
+                  <stop offset="100%" stopColor="var(--status-green)" />
                 </linearGradient>
                 <linearGradient id="orgInactiveGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#94a3b8" />
-                  <stop offset="100%" stopColor="#64748b" />
+                  <stop offset="0%" stopColor="var(--text-light)" />
+                  <stop offset="100%" stopColor="var(--text-muted)" />
                 </linearGradient>
               </defs>
 

@@ -12,13 +12,21 @@ public class ConfigurationService : IConfigurationService
 {
     public const string DefaultDailyTouchpointTargetKey = "Schedules.DefaultDailyTouchpointTarget";
     public const string MaxDailyTouchpointTargetKey = "Schedules.MaxDailyTouchpointTarget";
+    public const string TouchpointStartHourKey = "Schedules.TouchpointStartHour";
     public const string ContractRenewalNoticeDaysKey = "Contracts.RenewalNoticeDays";
+    public const string RenewalRemindersEnabledKey = "Contracts.RenewalRemindersEnabled";
+    public const string NotifyAdminsOnContractEventsKey = "Contracts.NotifyAdmins";
 
     private const int DefaultTouchpointTarget = 1;
     private const int MinTouchpointTarget = 1;
     private const int MaxTouchpointTarget = 10;
+    private const int DefaultTouchpointStartHour = 9;
+    private const int MinTouchpointStartHour = 0;
+    private const int MaxTouchpointStartHour = 23;
     private const int DefaultContractRenewalNoticeDays = 30;
     private const int MaxContractRenewalNoticeDays = 3650;
+    private const bool DefaultRenewalRemindersEnabled = true;
+    private const bool DefaultNotifyAdminsOnContractEvents = false;
 
     private readonly ApplicationDbContext _dbContext;
     private readonly ILogger<ConfigurationService> _logger;
@@ -35,17 +43,34 @@ public class ConfigurationService : IConfigurationService
             .AsNoTracking()
             .Where(s => s.Key == DefaultDailyTouchpointTargetKey ||
                         s.Key == MaxDailyTouchpointTargetKey ||
-                        s.Key == ContractRenewalNoticeDaysKey)
+                        s.Key == TouchpointStartHourKey ||
+                        s.Key == ContractRenewalNoticeDaysKey ||
+                        s.Key == RenewalRemindersEnabledKey ||
+                        s.Key == NotifyAdminsOnContractEventsKey)
             .ToListAsync();
 
         var max = ParseSetting(settings, MaxDailyTouchpointTargetKey, MaxTouchpointTarget);
         var defaultTarget = ParseSetting(settings, DefaultDailyTouchpointTargetKey, DefaultTouchpointTarget);
+        var startHour = ParseSetting(
+            settings,
+            TouchpointStartHourKey,
+            DefaultTouchpointStartHour,
+            MinTouchpointStartHour,
+            MaxTouchpointStartHour);
         var contractRenewalNoticeDays = ParseSetting(
             settings,
             ContractRenewalNoticeDaysKey,
             DefaultContractRenewalNoticeDays,
             0,
             MaxContractRenewalNoticeDays);
+        var renewalRemindersEnabled = ParseBoolSetting(
+            settings,
+            RenewalRemindersEnabledKey,
+            DefaultRenewalRemindersEnabled);
+        var notifyAdmins = ParseBoolSetting(
+            settings,
+            NotifyAdminsOnContractEventsKey,
+            DefaultNotifyAdminsOnContractEvents);
 
         // The default can never exceed the maximum allowed by policy.
         if (defaultTarget > max)
@@ -70,7 +95,10 @@ public class ConfigurationService : IConfigurationService
         {
             DefaultDailyTouchpointTarget = defaultTarget,
             MaxDailyTouchpointTarget = max,
+            TouchpointStartHour = startHour,
             ContractRenewalNoticeDays = contractRenewalNoticeDays,
+            RenewalRemindersEnabled = renewalRemindersEnabled,
+            NotifyAdminsOnContractEvents = notifyAdmins,
             UpdatedAt = latest != null ? DateTime.SpecifyKind(latest.UpdatedAt, DateTimeKind.Utc) : null,
             UpdatedBy = latest?.UpdatedBy,
             UpdatedByName = updatedByName
@@ -87,22 +115,31 @@ public class ConfigurationService : IConfigurationService
         var existing = await _dbContext.SystemSettings
             .Where(s => s.Key == DefaultDailyTouchpointTargetKey ||
                         s.Key == MaxDailyTouchpointTargetKey ||
-                        s.Key == ContractRenewalNoticeDaysKey)
+                        s.Key == TouchpointStartHourKey ||
+                        s.Key == ContractRenewalNoticeDaysKey ||
+                        s.Key == RenewalRemindersEnabledKey ||
+                        s.Key == NotifyAdminsOnContractEventsKey)
             .ToDictionaryAsync(s => s.Key);
 
         var now = DateTime.UtcNow;
 
         Upsert(existing, DefaultDailyTouchpointTargetKey, dto.DefaultDailyTouchpointTarget.ToString(), now, updatedByUserId);
         Upsert(existing, MaxDailyTouchpointTargetKey, dto.MaxDailyTouchpointTarget.ToString(), now, updatedByUserId);
+        Upsert(existing, TouchpointStartHourKey, dto.TouchpointStartHour.ToString(), now, updatedByUserId);
         Upsert(existing, ContractRenewalNoticeDaysKey, dto.ContractRenewalNoticeDays.ToString(), now, updatedByUserId);
+        Upsert(existing, RenewalRemindersEnabledKey, dto.RenewalRemindersEnabled.ToString(), now, updatedByUserId);
+        Upsert(existing, NotifyAdminsOnContractEventsKey, dto.NotifyAdminsOnContractEvents.ToString(), now, updatedByUserId);
 
         await _dbContext.SaveChangesAsync();
 
         _logger.LogInformation(
-            "Updated system configuration: default touchpoints={Default}, max touchpoints={Max}, contract notice days={ContractNoticeDays}",
+            "Updated system configuration: default touchpoints={Default}, max touchpoints={Max}, start hour={StartHour}, contract notice days={ContractNoticeDays}, renewal reminders={Reminders}, notify admins={NotifyAdmins}",
             dto.DefaultDailyTouchpointTarget,
             dto.MaxDailyTouchpointTarget,
-            dto.ContractRenewalNoticeDays);
+            dto.TouchpointStartHour,
+            dto.ContractRenewalNoticeDays,
+            dto.RenewalRemindersEnabled,
+            dto.NotifyAdminsOnContractEvents);
 
         return await GetConfigurationAsync();
     }
@@ -145,5 +182,14 @@ public class ConfigurationService : IConfigurationService
         }
 
         return Math.Clamp(value, min, max);
+    }
+
+    private static bool ParseBoolSetting(
+        List<SystemSetting> settings,
+        string key,
+        bool fallback)
+    {
+        var raw = settings.FirstOrDefault(s => s.Key == key)?.Value;
+        return bool.TryParse(raw, out var value) ? value : fallback;
     }
 }

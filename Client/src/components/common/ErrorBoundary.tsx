@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { AlertTriangleIcon } from '../icons/Icons';
 
 interface Props {
   children: ReactNode;
@@ -74,7 +75,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 marginBottom: '16px',
               }}
             >
-              ⚠️
+              <AlertTriangleIcon size={24} aria-hidden="true" />
             </div>
             <h2 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '8px' }}>
               Something went wrong loading this view
@@ -88,8 +89,8 @@ export class ErrorBoundary extends Component<Props, State> {
                 onClick={this.handleReset}
                 style={{
                   padding: '8px 16px',
-                  backgroundColor: 'var(--accent)',
-                  color: '#ffffff',
+                  backgroundColor: 'var(--primary)',
+                  color: 'var(--btn-primary-text)',
                   border: 'none',
                   borderRadius: '6px',
                   fontWeight: 600,

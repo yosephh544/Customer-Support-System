@@ -123,38 +123,17 @@ public class ModuleService : IModuleService
 
         _dbContext.ProjectModules.Add(projectModule);
 
-        // Sync module primary contact
-        if (!string.IsNullOrWhiteSpace(dto.ContactPersonName) && !string.IsNullOrWhiteSpace(dto.ContactPersonPhone))
-        {
-            _dbContext.ContactPersons.Add(new ContactPerson
-            {
-                Id = Guid.NewGuid(),
-                OrganizationId = project.OrganizationId,
-                ProjectId = project.Id,
-                ProjectModuleId = projectModule.Id,
-                FullName = dto.ContactPersonName.Trim(),
-                Phone = dto.ContactPersonPhone.Trim(),
-                IsPrimary = true,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow
-            });
-        }
+        var linkedOrganizationIds = await _dbContext.OrganizationProjects
+            .Where(link => link.ProjectId == project.Id)
+            .Select(link => link.OrganizationId)
+            .ToListAsync();
 
-        // Sync module secondary contact
-        if (!string.IsNullOrWhiteSpace(dto.SecondaryContactPersonName) && !string.IsNullOrWhiteSpace(dto.SecondaryContactPersonPhone))
+        foreach (var organizationId in linkedOrganizationIds)
         {
-            _dbContext.ContactPersons.Add(new ContactPerson
-            {
-                Id = Guid.NewGuid(),
-                OrganizationId = project.OrganizationId,
-                ProjectId = project.Id,
-                ProjectModuleId = projectModule.Id,
-                FullName = dto.SecondaryContactPersonName.Trim(),
-                Phone = dto.SecondaryContactPersonPhone.Trim(),
-                IsPrimary = false,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow
-            });
+            AddModuleContact(organizationId, project.Id, projectModule.Id,
+                dto.ContactPersonName, dto.ContactPersonPhone, isPrimary: true);
+            AddModuleContact(organizationId, project.Id, projectModule.Id,
+                dto.SecondaryContactPersonName, dto.SecondaryContactPersonPhone, isPrimary: false);
         }
 
         await _dbContext.SaveChangesAsync();
@@ -199,63 +178,31 @@ public class ModuleService : IModuleService
         pm.SecondaryContactPersonPhone = dto.SecondaryContactPersonPhone?.Trim();
         pm.UpdatedAt = DateTime.UtcNow;
 
-        // Sync primary contact
-        var primaryContact = await _dbContext.ContactPersons
-            .FirstOrDefaultAsync(cp => cp.ProjectModuleId == pm.Id && cp.IsPrimary);
+        var existingContacts = await _dbContext.ContactPersons
+            .Where(cp => cp.ProjectModuleId == pm.Id)
+            .ToListAsync();
 
-        if (!string.IsNullOrWhiteSpace(dto.ContactPersonName) && !string.IsNullOrWhiteSpace(dto.ContactPersonPhone))
-        {
-            if (primaryContact != null)
-            {
-                primaryContact.FullName = dto.ContactPersonName.Trim();
-                primaryContact.Phone = dto.ContactPersonPhone.Trim();
-                primaryContact.UpdatedAt = DateTime.UtcNow;
-            }
-            else
-            {
-                _dbContext.ContactPersons.Add(new ContactPerson
-                {
-                    Id = Guid.NewGuid(),
-                    OrganizationId = pm.Project.OrganizationId,
-                    ProjectId = pm.ProjectId,
-                    ProjectModuleId = pm.Id,
-                    FullName = dto.ContactPersonName.Trim(),
-                    Phone = dto.ContactPersonPhone.Trim(),
-                    IsPrimary = true,
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow
-                });
-            }
-        }
+        var linkedOrganizationIds = await _dbContext.OrganizationProjects
+            .Where(link => link.ProjectId == projectId)
+            .Select(link => link.OrganizationId)
+            .ToListAsync();
 
-        // Sync secondary contact
-        var secondaryContact = await _dbContext.ContactPersons
-            .FirstOrDefaultAsync(cp => cp.ProjectModuleId == pm.Id && !cp.IsPrimary);
-
-        if (!string.IsNullOrWhiteSpace(dto.SecondaryContactPersonName) && !string.IsNullOrWhiteSpace(dto.SecondaryContactPersonPhone))
-        {
-            if (secondaryContact != null)
-            {
-                secondaryContact.FullName = dto.SecondaryContactPersonName.Trim();
-                secondaryContact.Phone = dto.SecondaryContactPersonPhone.Trim();
-                secondaryContact.UpdatedAt = DateTime.UtcNow;
-            }
-            else
-            {
-                _dbContext.ContactPersons.Add(new ContactPerson
-                {
-                    Id = Guid.NewGuid(),
-                    OrganizationId = pm.Project.OrganizationId,
-                    ProjectId = pm.ProjectId,
-                    ProjectModuleId = pm.Id,
-                    FullName = dto.SecondaryContactPersonName.Trim(),
-                    Phone = dto.SecondaryContactPersonPhone.Trim(),
-                    IsPrimary = false,
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow
-                });
-            }
-        }
+        SyncModuleContactsAsync(
+            projectId,
+            pm.Id,
+            existingContacts,
+            linkedOrganizationIds,
+            dto.ContactPersonName,
+            dto.ContactPersonPhone,
+            isPrimary: true);
+        SyncModuleContactsAsync(
+            projectId,
+            pm.Id,
+            existingContacts,
+            linkedOrganizationIds,
+            dto.SecondaryContactPersonName,
+            dto.SecondaryContactPersonPhone,
+            isPrimary: false);
 
         await _dbContext.SaveChangesAsync();
 
@@ -281,4 +228,66 @@ public class ModuleService : IModuleService
     }
 
     #endregion
+
+    private void AddModuleContact(
+        Guid organizationId,
+        Guid projectId,
+        Guid projectModuleId,
+        string? name,
+        string? phone,
+        bool isPrimary)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(phone))
+        {
+            return;
+        }
+
+        _dbContext.ContactPersons.Add(new ContactPerson
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = organizationId,
+            ProjectId = projectId,
+            ProjectModuleId = projectModuleId,
+            FullName = name.Trim(),
+            Phone = phone.Trim(),
+            IsPrimary = isPrimary,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        });
+    }
+
+    private void SyncModuleContactsAsync(
+        Guid projectId,
+        Guid projectModuleId,
+        IReadOnlyCollection<ContactPerson> existingContacts,
+        IReadOnlyCollection<Guid> linkedOrganizationIds,
+        string? name,
+        string? phone,
+        bool isPrimary)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(phone))
+        {
+            return;
+        }
+
+        var matchingContacts = existingContacts
+            .Where(contact => contact.IsPrimary == isPrimary)
+            .ToList();
+
+        if (matchingContacts.Count > 0)
+        {
+            foreach (var contact in matchingContacts)
+            {
+                contact.FullName = name.Trim();
+                contact.Phone = phone.Trim();
+                contact.UpdatedAt = DateTime.UtcNow;
+            }
+            return;
+        }
+
+        foreach (var organizationId in linkedOrganizationIds)
+        {
+            AddModuleContact(organizationId, projectId, projectModuleId, name, phone, isPrimary);
+        }
+    }
 }

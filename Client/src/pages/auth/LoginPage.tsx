@@ -122,12 +122,12 @@ export const LoginPage: React.FC = () => {
                 >
                   <defs>
                     <linearGradient id="headbandGrad" x1="20" y1="30" x2="180" y2="150" gradientUnits="userSpaceOnUse">
-                      <stop stopColor="var(--hero-graphic-grad-start, #30345C)" />
-                      <stop offset="1" stopColor="var(--hero-graphic-grad-end, #686DA6)" />
+                      <stop stopColor="var(--hero-graphic-grad-start)" />
+                      <stop offset="1" stopColor="var(--hero-graphic-grad-end)" />
                     </linearGradient>
                     <linearGradient id="cupGrad" x1="0" y1="0" x2="1" y2="1">
-                      <stop stopColor="var(--hero-cup-grad-start, #20234B)" />
-                      <stop offset="1" stopColor="var(--hero-cup-grad-end, #41477A)" />
+                      <stop stopColor="var(--hero-cup-grad-start)" />
+                      <stop offset="1" stopColor="var(--hero-cup-grad-end)" />
                     </linearGradient>
                     <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
                       <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="rgba(32, 35, 75, 0.2)" />
@@ -154,14 +154,14 @@ export const LoginPage: React.FC = () => {
                   <g transform="translate(30, 96)">
                     <rect x="0" y="0" width="28" height="52" rx="14" fill="url(#cupGrad)" filter="url(#softGlow)" />
                     <rect x="14" y="6" width="11" height="40" rx="5.5" fill="rgba(255, 255, 255, 0.22)" />
-                    <circle cx="14" cy="26" r="4.5" fill="var(--hero-accent-color, #7D82B8)" />
+                    <circle cx="14" cy="26" r="4.5" fill="var(--hero-accent-color)" />
                   </g>
 
                   {/* Right Ear Cup */}
                   <g transform="translate(142, 96)">
                     <rect x="0" y="0" width="28" height="52" rx="14" fill="url(#cupGrad)" filter="url(#softGlow)" />
                     <rect x="3" y="6" width="11" height="40" rx="5.5" fill="rgba(255, 255, 255, 0.22)" />
-                    <circle cx="14" cy="26" r="4.5" fill="var(--hero-accent-color, #7D82B8)" />
+                    <circle cx="14" cy="26" r="4.5" fill="var(--hero-accent-color)" />
                   </g>
 
                   {/* Microphone Stem */}
@@ -173,7 +173,7 @@ export const LoginPage: React.FC = () => {
                   />
                   {/* Mic Capsule */}
                   <rect x="100" y="163" width="16" height="12" rx="6" fill="url(#cupGrad)" />
-                  <circle cx="112" cy="169" r="2" fill="var(--hero-accent-color, #7D82B8)" />
+                  <circle cx="112" cy="169" r="2" fill="var(--hero-accent-color)" />
                 </svg>
               </div>
             </div>
@@ -350,32 +350,15 @@ export const LoginPage: React.FC = () => {
               </button>
 
               {/* Public Demo / Quote Request Intake */}
-              <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid rgba(226, 232, 240, 0.4)', textAlign: 'center' }}>
-                <span style={{ fontSize: '0.825rem', color: '#64748b', display: 'block', marginBottom: '0.5rem' }}>
-                  New customer exploring enterprise solutions?
-                </span>
+              <div className="login-quote-section">
+                <span className="login-quote-copy">New customer exploring enterprise solutions?</span>
                 <button
                   type="button"
+                  className="login-quote-btn"
                   onClick={() => setIsQuoteModalOpen(true)}
-                  style={{
-                    background: 'none',
-                    border: '1px solid #3b82f6',
-                    color: '#2563eb',
-                    padding: '0.45rem 1rem',
-                    borderRadius: '0.375rem',
-                    fontSize: '0.825rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = '#eff6ff';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                  }}
                 >
-                  ✨ Request Demo & Quote
+                  <span>Request a demo & quote</span>
+                  <ArrowRightIcon size={13} />
                 </button>
               </div>
             </form>

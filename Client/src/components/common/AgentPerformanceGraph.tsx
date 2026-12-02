@@ -63,19 +63,19 @@ export const AgentPerformanceGraph: React.FC<AgentPerformanceGraphProps> = ({
         {/* Legend */}
         <div className="flex items-center gap-3 text-xs font-semibold">
           <div className="flex items-center gap-1.5">
-            <span style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: '#10B981', display: 'inline-block' }} />
+            <span style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: 'var(--status-green)', display: 'inline-block' }} />
             <span className="text-muted">Completed</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: '#F59E0B', display: 'inline-block' }} />
+            <span style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: 'var(--status-amber)', display: 'inline-block' }} />
             <span className="text-muted">Pending</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: '#EF4444', display: 'inline-block' }} />
+            <span style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: 'var(--status-red)', display: 'inline-block' }} />
             <span className="text-muted">Skipped</span>
           </div>
           <div className="flex items-center gap-1.5 border-l pl-3">
-            <span style={{ width: 14, height: 2, borderTop: '2px dashed #0D9488', display: 'inline-block' }} />
+            <span style={{ width: 14, height: 2, borderTop: '2px dashed var(--accent)', display: 'inline-block' }} />
             <span className="text-muted">85% Target SLA</span>
           </div>
         </div>
@@ -100,16 +100,16 @@ export const AgentPerformanceGraph: React.FC<AgentPerformanceGraphProps> = ({
             >
               <defs>
                 <linearGradient id="completedBarGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10B981" stopOpacity="0.95" />
-                  <stop offset="100%" stopColor="#059669" stopOpacity="0.8" />
+                  <stop offset="0%" stopColor="var(--status-green)" stopOpacity="0.95" />
+                  <stop offset="100%" stopColor="var(--status-green)" stopOpacity="0.8" />
                 </linearGradient>
                 <linearGradient id="pendingBarGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.9" />
-                  <stop offset="100%" stopColor="#D97706" stopOpacity="0.75" />
+                  <stop offset="0%" stopColor="var(--status-amber)" stopOpacity="0.9" />
+                  <stop offset="100%" stopColor="var(--status-amber)" stopOpacity="0.75" />
                 </linearGradient>
                 <linearGradient id="skippedBarGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#EF4444" stopOpacity="0.9" />
-                  <stop offset="100%" stopColor="#DC2626" stopOpacity="0.75" />
+                  <stop offset="0%" stopColor="var(--status-red)" stopOpacity="0.9" />
+                  <stop offset="100%" stopColor="var(--status-red)" stopOpacity="0.75" />
                 </linearGradient>
               </defs>
 
@@ -119,7 +119,7 @@ export const AgentPerformanceGraph: React.FC<AgentPerformanceGraphProps> = ({
                 y1={chartPaddingTop}
                 x2="100%"
                 y2={chartPaddingTop}
-                stroke="var(--border-light, #e2e8f0)"
+                stroke="var(--border-light)"
                 strokeDasharray="3 3"
               />
               <line
@@ -127,7 +127,7 @@ export const AgentPerformanceGraph: React.FC<AgentPerformanceGraphProps> = ({
                 y1={chartPaddingTop + usableHeight * 0.5}
                 x2="100%"
                 y2={chartPaddingTop + usableHeight * 0.5}
-                stroke="var(--border-light, #e2e8f0)"
+                stroke="var(--border-light)"
                 strokeDasharray="3 3"
               />
               <line
@@ -135,7 +135,7 @@ export const AgentPerformanceGraph: React.FC<AgentPerformanceGraphProps> = ({
                 y1={chartHeight - chartPaddingBottom}
                 x2="100%"
                 y2={chartHeight - chartPaddingBottom}
-                stroke="var(--border, #cbd5e1)"
+                stroke="var(--border)"
                 strokeWidth="1.5"
               />
 
@@ -145,7 +145,7 @@ export const AgentPerformanceGraph: React.FC<AgentPerformanceGraphProps> = ({
                 y1={chartHeight - chartPaddingBottom - usableHeight * 0.85}
                 x2="100%"
                 y2={chartHeight - chartPaddingBottom - usableHeight * 0.85}
-                stroke="#0D9488"
+                stroke="var(--accent)"
                 strokeWidth="1.5"
                 strokeDasharray="5 4"
               />
@@ -223,7 +223,7 @@ export const AgentPerformanceGraph: React.FC<AgentPerformanceGraphProps> = ({
                       textAnchor="middle"
                       fontSize="9.5"
                       fontWeight="bold"
-                      fill={agent.completionRate >= 80 ? '#10B981' : '#D97706'}
+                      fill={agent.completionRate >= 80 ? 'var(--status-green)' : 'var(--status-amber)'}
                     >
                       {agent.completionRate}%
                     </text>
@@ -235,7 +235,7 @@ export const AgentPerformanceGraph: React.FC<AgentPerformanceGraphProps> = ({
                       textAnchor="middle"
                       fontSize="10"
                       fontWeight={isHovered ? 'bold' : '500'}
-                      fill={isHovered ? 'var(--dark, #0f172a)' : 'var(--text-muted, #64748b)'}
+                      fill={isHovered ? 'var(--text-dark)' : 'var(--text-muted)'}
                     >
                       {agent.agentName.split(' ')[0]}
                     </text>
@@ -269,8 +269,8 @@ export const AgentPerformanceGraph: React.FC<AgentPerformanceGraphProps> = ({
                           width: 28,
                           height: 28,
                           borderRadius: '50%',
-                          backgroundColor: 'var(--accent)',
-                          color: '#fff',
+                          backgroundColor: 'var(--primary)',
+                          color: 'var(--btn-primary-text)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',

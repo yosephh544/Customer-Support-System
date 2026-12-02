@@ -454,7 +454,10 @@ export const AssignmentsPage: React.FC<AssignmentsPageProps> = ({ readOnly = fal
             onChange={(e) => handleProjectSelectInModal(e.target.value)}
             options={[
               { value: '', label: 'Select project...' },
-              ...projects.map((pr) => ({ value: pr.id, label: `${pr.name} — ${pr.organizationName}` })),
+              ...projects.map((pr) => ({
+                value: pr.id,
+                label: pr.organizationName ? `${pr.name} — ${pr.organizationName}` : pr.name,
+              })),
             ]}
           />
 

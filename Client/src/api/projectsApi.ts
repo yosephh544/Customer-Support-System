@@ -12,7 +12,6 @@ export interface CreateProjectModuleItemInput {
 }
 
 export interface CreateProjectInput {
-  organizationId: string;
   name: string;
   description?: string;
   status?: ProjectStatus;

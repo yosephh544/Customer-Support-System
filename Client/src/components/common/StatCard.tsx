@@ -34,7 +34,7 @@ export const StatCard: React.FC<StatCardProps> = ({
     if (chartVariant === 'none') return null;
 
     const isAmber = chartVariant === 'amber';
-    const strokeColor = isAmber ? '#F59E0B' : '#7D82B8';
+    const strokeColor = isAmber ? 'var(--status-amber)' : 'var(--primary)';
     const fillColor = isAmber ? 'url(#amberGradient)' : 'url(#indigoGradient)';
 
     return (
@@ -42,12 +42,12 @@ export const StatCard: React.FC<StatCardProps> = ({
         <svg viewBox="0 0 160 38" preserveAspectRatio="none">
           <defs>
             <linearGradient id="amberGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="var(--status-amber)" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="var(--status-amber)" stopOpacity="0.01" />
             </linearGradient>
             <linearGradient id="indigoGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#7D82B8" stopOpacity="0.32" />
-              <stop offset="100%" stopColor="#7D82B8" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.32" />
+              <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.01" />
             </linearGradient>
           </defs>
 

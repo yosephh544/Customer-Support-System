@@ -8,8 +8,10 @@ namespace Implementation.DTO.Projects;
 public class ProjectSummaryDto
 {
     public Guid Id { get; set; }
-    public Guid OrganizationId { get; set; }
-    public string OrganizationName { get; set; } = string.Empty;
+    public Guid? OrganizationId { get; set; }
+    public string? OrganizationName { get; set; }
+    public List<Guid> OrganizationIds { get; set; } = new();
+    public List<string> OrganizationNames { get; set; } = new();
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
     public ProjectStatus Status { get; set; }
@@ -59,9 +61,6 @@ public class CreateProjectModuleItemDto
 
 public class CreateProjectDto
 {
-    [Required]
-    public Guid OrganizationId { get; set; }
-
     [Required]
     [MaxLength(150)]
     public string Name { get; set; } = string.Empty;

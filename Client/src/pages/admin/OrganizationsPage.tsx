@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { organizationsApi } from '../../api/organizationsApi';
+import { projectsApi } from '../../api/projectsApi';
 import { Button } from '../../components/common/Button';
 import { FilterBar } from '../../components/common/FilterBar';
 import { Table } from '../../components/common/Table';
@@ -8,20 +9,73 @@ import { Pagination } from '../../components/common/Pagination';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { Input } from '../../components/common/Input';
-import { Select } from '../../components/common/Select';
 import { Badge } from '../../components/common/Badge';
 import { Alert } from '../../components/common/Alert';
-import { PlusIcon, EditIcon, TrashIcon, BuildingIcon, PdfIcon } from '../../components/icons/Icons';
+import { PlusIcon, EditIcon, TrashIcon, BuildingIcon, PdfIcon, LayersIcon, ProjectIcon, CheckIcon } from '../../components/icons/Icons';
 import { exportToPdf } from '../../utils/exportUtils';
-import type { Organization, ServiceCatalogItem } from '../../types';
+import type { Organization, Project, ServiceCatalogItem } from '../../types';
 import { validateEmail, validatePhone, sanitizePhoneInput } from '../../utils/validation';
 
 export interface OrganizationsPageProps {
   readOnly?: boolean;
 }
 
+interface ContractInsight {
+  label: string;
+  tone: 'success' | 'warning' | 'danger';
+  progress: number;
+}
+
+const getInitials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('') || '—';
+
+const formatDate = (value?: string) => {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+};
+
+const getContractInsight = (org: Organization): ContractInsight | null => {
+  if (!org.contractEndDate) return null;
+  const end = new Date(org.contractEndDate);
+  if (Number.isNaN(end.getTime())) return null;
+
+  const now = new Date();
+  const daysLeft = Math.ceil((end.getTime() - now.getTime()) / 86_400_000);
+  let progress = 100;
+  if (org.contractStartDate) {
+    const start = new Date(org.contractStartDate);
+    const total = end.getTime() - start.getTime();
+    if (!Number.isNaN(start.getTime()) && total > 0) {
+      progress = Math.min(100, Math.max(0, ((now.getTime() - start.getTime()) / total) * 100));
+    }
+  }
+
+  if (daysLeft < 0) {
+    return { label: `Expired ${Math.abs(daysLeft)}d ago`, tone: 'danger', progress: 100 };
+  }
+  if (daysLeft === 0) return { label: 'Expires today', tone: 'danger', progress };
+  if (daysLeft <= 60) return { label: `${daysLeft}d left`, tone: 'warning', progress };
+  return { label: `${daysLeft}d left`, tone: 'success', progress };
+};
+
+const getContractBadgeVariant = (status?: string): 'success' | 'danger' | 'neutral' => {
+  const value = (status || '').toLowerCase();
+  if (value.includes('expired')) return 'danger';
+  if (value.includes('current')) return 'success';
+  return 'neutral';
+};
+
 export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly = false }) => {
   const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [serviceCatalog, setServiceCatalog] = useState<ServiceCatalogItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -44,7 +98,9 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
   const [emailError, setEmailError] = useState<string | null>(null);
   const [address, setAddress] = useState('');
   const [isActive, setIsActive] = useState(true);
-  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [newProjectNames, setNewProjectNames] = useState<string[]>([]);
+  const [newProjectDraft, setNewProjectDraft] = useState('');
   const [contractStartDate, setContractStartDate] = useState('');
   const [contractEndDate, setContractEndDate] = useState('');
   const [contractDocument, setContractDocument] = useState<File | null>(null);
@@ -100,11 +156,42 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
     }
   };
 
+  const loadProjects = async () => {
+    try {
+      const res = await projectsApi.getProjects({ pageSize: 100 });
+      setProjects(res.items || []);
+    } catch {
+      // Project list is optional metadata for the registration form
+    }
+  };
+
   useEffect(() => {
     if (!readOnly) {
       loadServiceCatalog();
+      loadProjects();
     }
   }, [readOnly]);
+
+  const resetCatalogForm = () => {
+    setCatalogEditingItem(null);
+    setCatalogName('');
+    setCatalogDescription('');
+    setCatalogItemIsActive(true);
+    setCatalogError(null);
+  };
+
+  const handleOpenCatalogModal = () => {
+    resetCatalogForm();
+    setIsCatalogModalOpen(true);
+  };
+
+  const toggleProjectSelection = (projectId: string) => {
+    setSelectedProjectIds((previous) =>
+      previous.includes(projectId)
+        ? previous.filter((id) => id !== projectId)
+        : [...previous, projectId]
+    );
+  };
 
   const handleOpenCreateModal = () => {
     setEditingOrg(null);
@@ -115,7 +202,9 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
     setEmailError(null);
     setAddress('');
     setIsActive(true);
-    setSelectedServiceIds([]);
+    setSelectedProjectIds([]);
+    setNewProjectNames([]);
+    setNewProjectDraft('');
     setContractStartDate('');
     setContractEndDate('');
     setContractDocument(null);
@@ -133,13 +222,26 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
     setEmailError(null);
     setAddress(org.address || '');
     setIsActive(org.isActive);
-    setSelectedServiceIds(org.serviceCatalogItemIds || []);
+    setSelectedProjectIds(org.projectIds || []);
+    setNewProjectNames([]);
+    setNewProjectDraft('');
     setContractStartDate(org.contractStartDate || '');
     setContractEndDate(org.contractEndDate || '');
     setContractDocument(null);
     setContractFileInputKey((key) => key + 1);
     setFormError(null);
     setIsModalOpen(true);
+  };
+
+  const handleAddNewProject = () => {
+    const value = newProjectDraft.trim();
+    if (!value) {
+      return;
+    }
+    if (!newProjectNames.some((projectName) => projectName.toLowerCase() === value.toLowerCase())) {
+      setNewProjectNames((previous) => [...previous, value]);
+    }
+    setNewProjectDraft('');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -178,11 +280,6 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
       return;
     }
 
-    if (!editingOrg && selectedServiceIds.length === 0) {
-      setFormError({ message: 'Select at least one project or service from the catalog.' });
-      return;
-    }
-
     if (editingOrg &&
         !contractDocument &&
         (contractStartDate !== (editingOrg.contractStartDate || '') ||
@@ -211,7 +308,8 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
           phone: phone.trim() || undefined,
           address: address.trim() || undefined,
           isActive,
-          serviceCatalogItemIds: selectedServiceIds,
+          projectIds: selectedProjectIds,
+          newProjectNames,
         });
         organizationProfileSaved = true;
         if (contractDocument) {
@@ -234,7 +332,8 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
           phone: phone.trim() || undefined,
           address: address.trim() || undefined,
           isActive,
-          serviceCatalogItemIds: selectedServiceIds,
+          projectIds: selectedProjectIds,
+          newProjectNames,
           contractStartDate,
           contractEndDate,
           contractDocument: contractDocument!,
@@ -346,10 +445,13 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
       key: 'name',
       header: 'ORGANIZATION',
       render: (o) => (
-        <div className="agent-cell">
-          <span className="agent-avatar"><BuildingIcon size={14} /></span>
-          <div>
-            <div className="font-semibold text-dark">{o.name}</div>
+        <div className="org-identity">
+          <span className="org-monogram">{getInitials(o.name)}</span>
+          <div className="org-identity-copy">
+            <div className="org-identity-name">{o.name}</div>
+            <div className="org-identity-sub" title={o.address || undefined}>
+              {o.address || 'Address not provided'}
+            </div>
           </div>
         </div>
       ),
@@ -358,39 +460,84 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
       key: 'contact',
       header: 'CONTACT',
       render: (o) => (
-        <div>
-          <div className="text-sm">{o.email || '—'}</div>
-          <div className="text-xs text-muted">{o.phone || '—'}</div>
+        <div className="org-contact-cell">
+          <span>{o.email || '—'}</span>
+          <span className="text-xs text-muted">{o.phoneNumber || o.phone || '—'}</span>
         </div>
       ),
     },
     {
       key: 'projectCount',
       header: 'PROJECTS',
-      render: (o) => (
-        <Badge variant="purple" size="sm">
-          {o.projectCount} projects
-        </Badge>
-      ),
+      render: (o) =>
+        o.projectCount > 0 ? (
+          <span className="org-project-count">
+            <ProjectIcon size={13} />
+            {o.projectCount}
+            <span className="org-project-count-label">
+              {o.projectCount === 1 ? 'project' : 'projects'}
+            </span>
+          </span>
+        ) : (
+          <span className="org-empty-hint">None linked</span>
+        ),
     },
     {
       key: 'serviceNames',
       header: 'CONTRACTED SERVICES',
-      render: (o) => <span className="text-sm">{o.serviceNames?.join(', ') || '—'}</span>,
+      render: (o) => {
+        if (!o.serviceNames?.length) {
+          return <span className="org-empty-hint">No services</span>;
+        }
+        const visible = o.serviceNames.slice(0, 2);
+        const overflow = o.serviceNames.length - visible.length;
+        return (
+          <div className="org-service-chips" title={o.serviceNames.join(', ')}>
+            {visible.map((serviceName) => (
+              <Badge key={serviceName} variant="purple" size="sm">
+                {serviceName}
+              </Badge>
+            ))}
+            {overflow > 0 && (
+              <Badge variant="neutral" size="sm">
+                +{overflow}
+              </Badge>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'contractEndDate',
-      header: 'CONTRACT ENDS',
-      render: (o) => (
-        <div>
-          <div className="text-sm">{o.contractEndDate || '—'}</div>
-          {o.contractStatus && (
-            <Badge variant={o.contractStatus === 'Current' ? 'success' : 'neutral'} size="sm">
-              {o.contractStatus}
-            </Badge>
-          )}
-        </div>
-      ),
+      header: 'CONTRACT WINDOW',
+      render: (o) => {
+        const insight = getContractInsight(o);
+        if (!insight) {
+          return <span className="org-empty-hint">No contract</span>;
+        }
+        return (
+          <div className="org-contract-cell">
+            <div className="org-contract-top">
+              <span className="org-contract-date">{formatDate(o.contractEndDate)}</span>
+              <span className={`org-contract-pill ${insight.tone}`}>{insight.label}</span>
+            </div>
+            <div className="org-contract-track" aria-hidden="true">
+              <span
+                className={`org-contract-fill ${insight.tone}`}
+                style={{ width: `${insight.progress}%` }}
+              />
+            </div>
+            <div className="org-contract-meta">
+              {o.contractStatus && (
+                <Badge variant={getContractBadgeVariant(o.contractStatus)} size="sm">
+                  {o.contractStatus}
+                </Badge>
+              )}
+              <span>Started {formatDate(o.contractStartDate)}</span>
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: 'isActive',
@@ -415,6 +562,7 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
                     className="icon-action-btn"
                     onClick={() => handleDownloadContract(o)}
                     title="Download contract"
+                    aria-label={`Download contract for ${o.name}`}
                   >
                     <PdfIcon size={14} />
                   </button>
@@ -424,6 +572,7 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
                   className="icon-action-btn"
                   onClick={() => handleOpenEditModal(o)}
                   title="Edit Organization"
+                  aria-label={`Edit ${o.name}`}
                 >
                   <EditIcon size={14} />
                 </button>
@@ -432,6 +581,7 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
                   className="icon-action-btn danger"
                   onClick={() => handleDelete(o)}
                   title="Delete Organization"
+                  aria-label={`Delete ${o.name}`}
                 >
                   <TrashIcon size={14} />
                 </button>
@@ -476,41 +626,81 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
 
   return (
     <div className="organizations-page">
-      <div className="page-header-row mb-3 flex-wrap gap-2">
-        <div>
-          <h2 className="main-page-title">
-            {readOnly ? 'Customer Organizations Directory' : 'Customer Organizations'}
-          </h2>
+      <section className="orgs-hero">
+        <div className="orgs-hero-main">
+          <span className="orgs-hero-mark">
+            <BuildingIcon size={20} />
+          </span>
+          <div className="orgs-hero-copy">
+            <span className="orgs-eyebrow">Accounts &amp; Contracts</span>
+            <h2 className="main-page-title orgs-hero-title">
+              {readOnly ? 'Customer Organizations Directory' : 'Customer Organizations'}
+            </h2>
+            <p className="orgs-hero-subtitle">
+              {readOnly
+                ? 'Review registered customer accounts and their active support contracts.'
+                : 'Register enterprise accounts, link their projects, and keep contracts current.'}
+            </p>
+            <div className="orgs-hero-meta">
+              <span className="orgs-meta-chip">
+                <BuildingIcon size={13} />
+                <strong>{totalCount}</strong>
+                {totalCount === 1 ? 'organization' : 'organizations'}
+              </span>
+              {!readOnly && (
+                <span className="orgs-meta-chip">
+                  <LayersIcon size={13} />
+                  <strong>{serviceCatalog.length}</strong>
+                  catalog {serviceCatalog.length === 1 ? 'offering' : 'offerings'}
+                </span>
+              )}
+            </div>
+          </div>
         </div>
 
-        {!readOnly && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setCatalogEditingItem(null);
-              setCatalogName('');
-              setCatalogDescription('');
-              setCatalogItemIsActive(true);
-              setCatalogError(null);
-              setIsCatalogModalOpen(true);
-            }}
-          >
-            Manage Project / Service Catalog
-          </Button>
-        )}
+        <div className="orgs-hero-actions">
+          {!readOnly && (
+            <button
+              type="button"
+              className="orgs-catalog-btn"
+              onClick={handleOpenCatalogModal}
+              aria-label="Manage service catalog"
+            >
+              <span className="orgs-catalog-mark">
+                <LayersIcon size={16} />
+              </span>
+              <span className="orgs-catalog-copy">
+                <span className="orgs-catalog-title">Service Catalog</span>
+                <span className="orgs-catalog-sub">Curate projects &amp; offerings</span>
+              </span>
+              <span className="orgs-catalog-count">{serviceCatalog.length}</span>
+            </button>
+          )}
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleExportPdf}
-          className="flex items-center gap-1.5"
-          title="Export directory as PDF"
-        >
-          <PdfIcon size={14} />
-          <span>Export Directory (.pdf)</span>
-        </Button>
-      </div>
+          <span className="orgs-hero-divider" aria-hidden="true" />
+
+          <button
+            type="button"
+            className="orgs-icon-btn"
+            onClick={handleExportPdf}
+            title="Export directory as PDF"
+            aria-label="Export directory as PDF"
+          >
+            <PdfIcon size={15} />
+          </button>
+
+          {!readOnly && (
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<PlusIcon size={15} />}
+              onClick={handleOpenCreateModal}
+            >
+              Add Organization
+            </Button>
+          )}
+        </div>
+      </section>
 
       {successMessage && (
         <Alert
@@ -552,20 +742,15 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
         actionButton={
-          !readOnly ? (
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<PlusIcon size={15} />}
-              onClick={handleOpenCreateModal}
-            >
-              Add Organization
-            </Button>
+          !isLoading ? (
+            <span className="orgs-result-count">
+              Showing <strong>{organizations.length}</strong> of <strong>{totalCount}</strong>
+            </span>
           ) : undefined
         }
       />
 
-      <div className="content-card">
+      <div className="content-card orgs-table-card">
         <Table
           columns={columns}
           data={organizations}
@@ -632,113 +817,195 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
         )}
 
         <form onSubmit={handleSubmit}>
-          <Input
-            label="Organization Name"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-
-          <Input
-            label="Contact Email"
-            type="email"
-            value={email}
-            error={emailError || undefined}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              if (emailError) setEmailError(null);
-            }}
-          />
-          <Input
-            label="Phone Number"
-            type="tel"
-            value={phone}
-            error={phoneError || undefined}
-            onChange={(e) => {
-              setPhone(sanitizePhoneInput(e.target.value));
-              if (phoneError) setPhoneError(null);
-            }}
-          />
-          <Input
-            label="Physical Address"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-          />
-          <Select
-            label="Projects / Services Included"
-            multiple
-            size={4}
-            value={selectedServiceIds}
-            onChange={(e) => setSelectedServiceIds(
-              Array.from(e.currentTarget.selectedOptions, (option) => option.value)
-            )}
-            options={serviceCatalog
-              .filter((item) => item.isActive || selectedServiceIds.includes(item.id))
-              .map((item) => ({
-                value: item.id,
-                label: item.isActive ? item.name : `${item.name} (Inactive)`,
-              }))}
-            helperText="Choose catalog items covered by this organization’s agreement. Hold Ctrl or Command to select multiple."
-          />
-          <div className="config-section-heading mt-3">
-            <div>
-              <h3 className="config-section-title">Support Contract</h3>
-              <p className="config-section-description">
-                Renewal notices go to linked customer users, Marketing Heads, and Support Heads.
-                Support access ends automatically when the contract expires.
-              </p>
+          <div className="org-form-section">
+            <div className="org-form-section-head">
+              <h3 className="org-form-section-title">Company Profile</h3>
+              <p className="org-form-section-desc">Account identity and the people we contact.</p>
             </div>
-          </div>
-          <div className="user-form-grid">
+
             <Input
-              label={editingOrg ? 'Replacement contract from' : 'Contract from'}
-              type="date"
-              required={!editingOrg}
-              value={contractStartDate}
-              onChange={(e) => setContractStartDate(e.target.value)}
+              label="Organization Name"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+
+            <Input
+              label="Contact Email"
+              type="email"
+              value={email}
+              error={emailError || undefined}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (emailError) setEmailError(null);
+              }}
             />
             <Input
-              label={editingOrg ? 'Replacement contract to' : 'Contract to'}
-              type="date"
-              required={!editingOrg}
-              value={contractEndDate}
-              onChange={(e) => setContractEndDate(e.target.value)}
+              label="Phone Number"
+              type="tel"
+              value={phone}
+              error={phoneError || undefined}
+              onChange={(e) => {
+                setPhone(sanitizePhoneInput(e.target.value));
+                if (phoneError) setPhoneError(null);
+              }}
             />
-          </div>
-          <Input
-            key={contractFileInputKey}
-            label={editingOrg ? 'Replacement Contract Document (Optional)' : 'Contract Document'}
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-            required={!editingOrg}
-            onChange={(e) => setContractDocument(e.target.files?.[0] || null)}
-            helperText={editingOrg
-              ? `Upload a new PDF or image to renew. Current document: ${editingOrg.contractFileName || 'none'}`
-              : 'Required. PDF, PNG, or JPEG, up to 10 MB.'}
-          />
-          {editingOrg?.currentContractId && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleDownloadContract(editingOrg)}
-              className="mb-3"
-            >
-              <PdfIcon size={14} /> Download Current Contract
-            </Button>
-          )}
-          {editingOrg && (
-            <div className="form-group">
-              <label className="checkbox-label mt-2">
+            <Input
+              label="Physical Address"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+            {editingOrg && (
+              <label className="checkbox-label mt-1 mb-1">
                 <input
                   type="checkbox"
                   checked={isActive}
                   onChange={(e) => setIsActive(e.target.checked)}
                 />
-                <span>Organization is Active</span>
+                <span>Organization is active</span>
               </label>
+            )}
+          </div>
+
+          <div className="org-form-section">
+            <div className="org-form-section-head">
+              <h3 className="org-form-section-title">
+                Linked Projects
+                <span className="org-form-section-count">
+                  {selectedProjectIds.length + newProjectNames.length}
+                </span>
+              </h3>
+              <p className="org-form-section-desc">
+                Pick registered projects or create new ones inline. Projects can be shared across organizations.
+              </p>
             </div>
-          )}
+
+            {projects.length > 0 && (
+              <div className="org-project-picker" role="group" aria-label="Linked projects">
+                {projects.map((project) => {
+                  const selected = selectedProjectIds.includes(project.id);
+                  return (
+                    <label
+                      key={project.id}
+                      className={`org-project-option${selected ? ' selected' : ''}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        onChange={() => toggleProjectSelection(project.id)}
+                      />
+                      <span className="org-project-check">
+                        {selected && <CheckIcon size={11} />}
+                      </span>
+                      <span className="org-project-copy">
+                        <span className="org-project-name">{project.name}</span>
+                        <span className="org-project-orgs">
+                          {project.organizationNames?.length
+                            ? project.organizationNames.join(' · ')
+                            : 'Not linked to any other organization'}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+            {projects.length === 0 && (
+              <p className="org-project-hint">
+                No projects registered yet. Create one below and it will be linked automatically.
+              </p>
+            )}
+
+            <Input
+              label="Create a Project"
+              value={newProjectDraft}
+              onChange={(e) => setNewProjectDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddNewProject();
+                }
+              }}
+              helperText="Type a project name and press Add if it does not exist yet."
+            />
+            <div className="flex justify-end -mt-2 mb-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleAddNewProject}
+                disabled={!newProjectDraft.trim()}
+              >
+                Add Project
+              </Button>
+            </div>
+            {newProjectNames.length > 0 && (
+              <div className="org-staged-projects">
+                {newProjectNames.map((projectName) => (
+                  <span key={projectName} className="org-staged-project-chip">
+                    <ProjectIcon size={12} />
+                    <span>{projectName}</span>
+                    <button
+                      type="button"
+                      className="org-chip-remove"
+                      onClick={() => setNewProjectNames((previous) => previous.filter((name) => name !== projectName))}
+                      aria-label={`Remove ${projectName}`}
+                      title={`Remove ${projectName}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="org-form-section">
+            <div className="org-form-section-head">
+              <h3 className="org-form-section-title">Support Contract</h3>
+              <p className="org-form-section-desc">
+                Renewal notices go to linked customer users, Marketing Heads, and Support Heads.
+                Support access ends automatically when the contract expires.
+              </p>
+            </div>
+            <div className="user-form-grid">
+              <Input
+                label={editingOrg ? 'Replacement contract from' : 'Contract from'}
+                type="date"
+                required={!editingOrg}
+                value={contractStartDate}
+                onChange={(e) => setContractStartDate(e.target.value)}
+              />
+              <Input
+                label={editingOrg ? 'Replacement contract to' : 'Contract to'}
+                type="date"
+                required={!editingOrg}
+                value={contractEndDate}
+                onChange={(e) => setContractEndDate(e.target.value)}
+              />
+            </div>
+            <Input
+              key={contractFileInputKey}
+              label={editingOrg ? 'Replacement Contract Document (Optional)' : 'Contract Document'}
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+              required={!editingOrg}
+              onChange={(e) => setContractDocument(e.target.files?.[0] || null)}
+              helperText={editingOrg
+                ? `Upload a new PDF or image to renew. Current document: ${editingOrg.contractFileName || 'none'}`
+                : 'Required. PDF, PNG, or JPEG, up to 10 MB.'}
+            />
+            {editingOrg?.currentContractId && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleDownloadContract(editingOrg)}
+                className="mb-3"
+              >
+                <PdfIcon size={14} /> Download Current Contract
+              </Button>
+            )}
+          </div>
           <div className="modal-actions-right">
             <Button
               type="button"
@@ -764,8 +1031,9 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
       <Modal
         isOpen={isCatalogModalOpen}
         onClose={() => setIsCatalogModalOpen(false)}
-        title="Project / Service Catalog"
-        description="Maintain reusable project or service offerings that can be included in organization contracts."
+        size="xl"
+        title="Service Catalog"
+        description="Curate the projects and offerings that can be attached to customer contracts."
       >
         {catalogError && (
           <Alert
@@ -774,77 +1042,117 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
             onClose={() => setCatalogError(null)}
           />
         )}
-        <form onSubmit={handleSaveCatalogItem}>
-          <Input
-            label="Offering Name"
-            required
-            maxLength={150}
-            value={catalogName}
-            onChange={(e) => setCatalogName(e.target.value)}
-          />
-          <Input
-            label="Description"
-            maxLength={500}
-            value={catalogDescription}
-            onChange={(e) => setCatalogDescription(e.target.value)}
-          />
-          {catalogEditingItem && (
-            <label className="checkbox-label mb-3">
-              <input
-                type="checkbox"
-                checked={catalogItemIsActive}
-                onChange={(e) => setCatalogItemIsActive(e.target.checked)}
-              />
-              <span>Available for new contracts</span>
-            </label>
-          )}
-          <div className="modal-actions-right mb-3">
-            {catalogEditingItem && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setCatalogEditingItem(null);
-                  setCatalogName('');
-                  setCatalogDescription('');
-                  setCatalogItemIsActive(true);
-                  setCatalogError(null);
-                }}
-              >
-                Add Another
-              </Button>
-            )}
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              isLoading={isCatalogSaving}
-            >
-              {catalogEditingItem ? 'Save Offering' : 'Add to Catalog'}
-            </Button>
-          </div>
-        </form>
-        <div className="catalog-item-list">
-          {serviceCatalog.length === 0 ? (
-            <p className="text-sm text-muted">No catalog entries yet.</p>
-          ) : serviceCatalog.map((item) => (
-            <div key={item.id} className="page-header-row flex-wrap gap-2 py-2">
-              <div>
-                <strong>{item.name}</strong>
-                {item.description && <div className="text-xs text-muted">{item.description}</div>}
-                {!item.isActive && <Badge variant="neutral" size="sm">Inactive</Badge>}
+
+        <div className="catalog-workspace">
+          <div className="catalog-pane catalog-form-pane">
+            <div className="catalog-pane-head">
+              <div className="catalog-pane-title-row">
+                <span className="catalog-pane-title">
+                  {catalogEditingItem ? 'Edit offering' : 'New offering'}
+                </span>
+                {catalogEditingItem && <Badge variant="warning" size="sm">Editing</Badge>}
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => handleEditCatalogItem(item)}
-              >
-                <EditIcon size={14} /> Edit
-              </Button>
+              <p className="catalog-pane-desc">
+                {catalogEditingItem
+                  ? 'Adjust the offering, then save it back to the catalog.'
+                  : 'Add a project or service that sales and support can reference.'}
+              </p>
             </div>
-          ))}
+
+            <form onSubmit={handleSaveCatalogItem}>
+              <Input
+                label="Offering Name"
+                required
+                maxLength={150}
+                value={catalogName}
+                onChange={(e) => setCatalogName(e.target.value)}
+              />
+              <Input
+                label="Description"
+                maxLength={500}
+                value={catalogDescription}
+                onChange={(e) => setCatalogDescription(e.target.value)}
+              />
+              {catalogEditingItem && (
+                <label className="checkbox-label mb-3">
+                  <input
+                    type="checkbox"
+                    checked={catalogItemIsActive}
+                    onChange={(e) => setCatalogItemIsActive(e.target.checked)}
+                  />
+                  <span>Available for new contracts</span>
+                </label>
+              )}
+              <div className="catalog-form-actions">
+                {catalogEditingItem && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={resetCatalogForm}
+                  >
+                    Discard changes
+                  </Button>
+                )}
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  isLoading={isCatalogSaving}
+                >
+                  {catalogEditingItem ? 'Save Offering' : 'Add to Catalog'}
+                </Button>
+              </div>
+            </form>
+          </div>
+
+          <div className="catalog-pane catalog-library-pane">
+            <div className="catalog-pane-head">
+              <div className="catalog-pane-title-row">
+                <span className="catalog-pane-title">Catalog library</span>
+                <span className="catalog-count-pill">{serviceCatalog.length}</span>
+              </div>
+              <p className="catalog-pane-desc">Offerings available for contract selection.</p>
+            </div>
+
+            <div className="catalog-list">
+              {serviceCatalog.length === 0 ? (
+                <div className="catalog-empty">
+                  <span className="catalog-empty-mark">
+                    <LayersIcon size={18} />
+                  </span>
+                  <p>No offerings yet. Add your first project or service.</p>
+                </div>
+              ) : (
+                serviceCatalog.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`catalog-row${catalogEditingItem?.id === item.id ? ' is-editing' : ''}`}
+                  >
+                    <span className="catalog-row-mark">
+                      <LayersIcon size={14} />
+                    </span>
+                    <div className="catalog-row-copy">
+                      <div className="catalog-row-name">
+                        {item.name}
+                        {!item.isActive && <Badge variant="neutral" size="sm">Inactive</Badge>}
+                      </div>
+                      {item.description && <div className="catalog-row-desc">{item.description}</div>}
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-action-btn"
+                      onClick={() => handleEditCatalogItem(item)}
+                      title={`Edit ${item.name}`}
+                      aria-label={`Edit ${item.name}`}
+                    >
+                      <EditIcon size={14} />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
         </div>
       </Modal>
 

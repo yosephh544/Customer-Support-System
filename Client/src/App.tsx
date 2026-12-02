@@ -5,6 +5,7 @@ import { LoginPage } from './pages/auth/LoginPage';
 import { AppLayout } from './components/layout/AppLayout';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { UserRole, isMarketingRole } from './types';
+import { getDefaultTab, getNavContext } from './config/navigation';
 
 // Admin Pages
 import { AdminDashboard } from './pages/admin/AdminDashboard';
@@ -39,17 +40,9 @@ import './App.css';
 
 const MainApp: React.FC = () => {
   const { isAuthenticated, isLoading, role } = useAuth();
-  const [activeTab, setActiveTab] = useState<string>(() => {
-    const saved = localStorage.getItem('active_tab');
-    if (saved) return saved;
-    if (role === UserRole.Admin) return 'admin-dashboard';
-    if (role === UserRole.SupportHead) return 'team-operations';
-    if (role === UserRole.SupportAgent) return 'agent-workspace';
-    if (role === UserRole.Director) return 'executive-insights';
-    if (role === UserRole.Customer) return 'portal-dashboard';
-    if (isMarketingRole(role)) return 'commercial-pipeline';
-    return 'team-operations';
-  });
+  const [activeTab, setActiveTab] = useState<string>(
+    () => localStorage.getItem('active_tab') || ''
+  );
   const [directorReportTab, setDirectorReportTab] = useState<DirectorReportTab>('sla-velocity');
 
   const handleTabChange = (tab: string) => {
@@ -57,25 +50,13 @@ const MainApp: React.FC = () => {
     localStorage.setItem('active_tab', tab);
   };
 
-  // Sync active tab when role initializes or changes
+  // Ensure the active tab exists in the current role's navigation
   useEffect(() => {
-    const saved = localStorage.getItem('active_tab');
-    if (!saved && role !== null) {
-      if (role === UserRole.Admin) {
-        handleTabChange('admin-dashboard');
-      } else if (role === UserRole.SupportHead) {
-        handleTabChange('team-operations');
-      } else if (role === UserRole.SupportAgent) {
-        handleTabChange('agent-workspace');
-      } else if (role === UserRole.Director) {
-        handleTabChange('executive-insights');
-      } else if (role === UserRole.Customer) {
-        handleTabChange('portal-dashboard');
-      } else if (isMarketingRole(role)) {
-        handleTabChange('commercial-pipeline');
-      }
+    if (role === null) return;
+    if (!getNavContext(role, activeTab)) {
+      handleTabChange(getDefaultTab(role));
     }
-  }, [role]);
+  }, [role, activeTab]);
 
   if (isLoading) {
     return (
@@ -374,6 +355,17 @@ const MainApp: React.FC = () => {
     return <div>Select a navigation item from the sidebar.</div>;
   };
 
+  const navContext = getNavContext(role, activeTab);
+  const subNav =
+    navContext?.item.children && navContext.item.children.length > 1
+      ? {
+          sectionLabel: navContext.group.groupName,
+          items: navContext.item.children,
+          activeTab,
+          onChange: handleTabChange,
+        }
+      : undefined;
+
   return (
     <AppLayout
       activeTab={activeTab}
@@ -381,6 +373,7 @@ const MainApp: React.FC = () => {
       currentViewLabel={getViewLabel()}
       onPlanWeek={role === UserRole.SupportHead ? () => handleTabChange('schedule-planner') : undefined}
       onReviewEscalations={role === UserRole.SupportHead ? () => handleTabChange('team-operations') : undefined}
+      subNav={subNav}
     >
       {renderContent()}
     </AppLayout>

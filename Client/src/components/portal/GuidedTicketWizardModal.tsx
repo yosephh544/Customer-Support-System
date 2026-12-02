@@ -88,8 +88,8 @@ export const GuidedTicketWizardModal: React.FC<GuidedTicketWizardModalProps> = (
         {error && <Alert variant="error" message={error} onClose={() => setError(null)} />}
 
         {/* Step 1: Project Selection & Warranty Coverage Indicator */}
-        <div style={{ background: '#f8fafc', padding: '1rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
-          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.5rem', color: '#1e293b' }}>
+        <div style={{ background: 'var(--bg-app)', padding: '1rem', borderRadius: '0.5rem', border: '1px solid var(--border)' }}>
+          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--text-dark)' }}>
             1. Select Your Project System *
           </label>
           <select
@@ -100,14 +100,14 @@ export const GuidedTicketWizardModal: React.FC<GuidedTicketWizardModalProps> = (
               width: '100%',
               padding: '0.625rem',
               borderRadius: '0.375rem',
-              border: '1px solid #cbd5e1',
-              backgroundColor: '#fff',
+              border: '1px solid var(--border-strong)',
+              backgroundColor: 'var(--bg-surface)',
               fontSize: '0.925rem',
             }}
           >
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} {p.isWarrantyActive ? '🛡️ (Active Warranty)' : '⚠️ (Warranty Expired)'}
+                {p.name} {p.isWarrantyActive ? '(Active Warranty)' : '(Warranty Expired)'}
               </option>
             ))}
           </select>
@@ -119,8 +119,8 @@ export const GuidedTicketWizardModal: React.FC<GuidedTicketWizardModalProps> = (
                 marginTop: '0.75rem',
                 padding: '0.75rem',
                 borderRadius: '0.375rem',
-                backgroundColor: selectedProject.isWarrantyActive ? '#ecfdf5' : '#fffbeb',
-                border: `1px solid ${selectedProject.isWarrantyActive ? '#a7f3d0' : '#fde68a'}`,
+                backgroundColor: selectedProject.isWarrantyActive ? 'var(--status-green-bg)' : 'var(--status-amber-bg)',
+                border: `1px solid ${selectedProject.isWarrantyActive ? 'var(--status-green-border)' : 'var(--status-amber-border)'}`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -128,12 +128,12 @@ export const GuidedTicketWizardModal: React.FC<GuidedTicketWizardModalProps> = (
               }}
             >
               <div>
-                <strong style={{ color: selectedProject.isWarrantyActive ? '#065f46' : '#92400e' }}>
+                <strong style={{ color: selectedProject.isWarrantyActive ? 'var(--status-green)' : 'var(--status-amber)' }}>
                   {selectedProject.isWarrantyActive
-                    ? '✅ Comprehensive SLA Warranty Coverage Active'
-                    : '⚠️ Out-of-Warranty Support Window'}
+                    ? 'Comprehensive SLA warranty coverage active'
+                    : 'Out-of-warranty support window'}
                 </strong>
-                <div style={{ color: '#64748b', marginTop: '0.2rem' }}>
+                <div style={{ color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                   {selectedProject.isWarrantyActive
                     ? `Expiring on ${new Date(selectedProject.warrantyExpiryDate).toLocaleDateString()} (${selectedProject.daysRemainingInWarranty} days left). Guaranteed resolution SLA enforced.`
                     : 'Warranty coverage period ended. Standard best-effort response queues apply.'}
@@ -145,8 +145,8 @@ export const GuidedTicketWizardModal: React.FC<GuidedTicketWizardModalProps> = (
                   borderRadius: '9999px',
                   fontWeight: 600,
                   fontSize: '0.75rem',
-                  backgroundColor: selectedProject.isWarrantyActive ? '#059669' : '#d97706',
-                  color: '#fff',
+                  backgroundColor: selectedProject.isWarrantyActive ? 'var(--status-green)' : 'var(--status-amber)',
+                  color: 'var(--btn-primary-text)',
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -159,14 +159,14 @@ export const GuidedTicketWizardModal: React.FC<GuidedTicketWizardModalProps> = (
         {/* Step 2: Category and Priority */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
           <div>
-            <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.375rem', color: '#1e293b' }}>
+            <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.375rem', color: 'var(--text-dark)' }}>
               Issue Category *
             </label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as TicketCategory)}
               disabled={isLoading}
-              style={{ width: '100%', padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1' }}
+              style={{ width: '100%', padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid var(--border-strong)' }}
             >
               <option value="SoftwareBug">Software Bug / Error</option>
               <option value="DataIssue">Data / Database Discrepancy</option>
@@ -179,14 +179,14 @@ export const GuidedTicketWizardModal: React.FC<GuidedTicketWizardModalProps> = (
           </div>
 
           <div>
-            <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.375rem', color: '#1e293b' }}>
+            <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.375rem', color: 'var(--text-dark)' }}>
               Severity Level *
             </label>
             <select
               value={failureType}
               onChange={(e) => setFailureType(e.target.value as FailureType)}
               disabled={isLoading}
-              style={{ width: '100%', padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1' }}
+              style={{ width: '100%', padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid var(--border-strong)' }}
             >
               <option value="MinorBug">Minor Inconvenience</option>
               <option value="MajorBug">Major Feature Malfunction</option>
@@ -199,14 +199,14 @@ export const GuidedTicketWizardModal: React.FC<GuidedTicketWizardModalProps> = (
           </div>
 
           <div>
-            <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.375rem', color: '#1e293b' }}>
+            <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.375rem', color: 'var(--text-dark)' }}>
               Urgency / Priority *
             </label>
             <select
               value={priority}
               onChange={(e) => setPriority(e.target.value as TicketPriority)}
               disabled={isLoading}
-              style={{ width: '100%', padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1' }}
+              style={{ width: '100%', padding: '0.5rem', borderRadius: '0.375rem', border: '1px solid var(--border-strong)' }}
             >
               <option value="Low">Low (Can wait regular review)</option>
               <option value="Medium">Medium (Affecting normal duties)</option>
@@ -218,7 +218,7 @@ export const GuidedTicketWizardModal: React.FC<GuidedTicketWizardModalProps> = (
 
         {/* Step 3: Title */}
         <div>
-          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.375rem', color: '#1e293b' }}>
+          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.375rem', color: 'var(--text-dark)' }}>
             Summary of Issue *
           </label>
           <input
@@ -229,13 +229,13 @@ export const GuidedTicketWizardModal: React.FC<GuidedTicketWizardModalProps> = (
             disabled={isLoading}
             required
             maxLength={200}
-            style={{ width: '100%', padding: '0.625rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.925rem' }}
+            style={{ width: '100%', padding: '0.625rem', borderRadius: '0.375rem', border: '1px solid var(--border-strong)', fontSize: '0.925rem' }}
           />
         </div>
 
         {/* Step 4: Description */}
         <div>
-          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.375rem', color: '#1e293b' }}>
+          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.375rem', color: 'var(--text-dark)' }}>
             Detailed Steps to Reproduce or Explain *
           </label>
           <textarea
@@ -246,7 +246,7 @@ export const GuidedTicketWizardModal: React.FC<GuidedTicketWizardModalProps> = (
             disabled={isLoading}
             required
             maxLength={4000}
-            style={{ width: '100%', padding: '0.625rem', borderRadius: '0.375rem', border: '1px solid #cbd5e1', fontSize: '0.925rem', resize: 'vertical' }}
+            style={{ width: '100%', padding: '0.625rem', borderRadius: '0.375rem', border: '1px solid var(--border-strong)', fontSize: '0.925rem', resize: 'vertical' }}
           />
         </div>
 
@@ -255,7 +255,7 @@ export const GuidedTicketWizardModal: React.FC<GuidedTicketWizardModalProps> = (
             Cancel
           </Button>
           <Button variant="primary" type="submit" disabled={isLoading}>
-            {isLoading ? 'Submitting...' : '🚀 Submit Ticket'}
+            {isLoading ? 'Submitting...' : 'Submit ticket'}
           </Button>
         </div>
       </form>

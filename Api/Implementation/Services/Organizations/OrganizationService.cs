@@ -69,6 +69,7 @@ public class OrganizationService : IOrganizationService
                 Phone = o.Phone,
                 Address = o.Address,
                 ProjectCount = o.Projects.Count,
+                ProjectIds = o.Projects.Select(project => project.Id).ToList(),
                 ServiceCatalogItemIds = o.ServiceSubscriptions.Select(subscription => subscription.ServiceCatalogItemId).ToList(),
                 ServiceNames = o.ServiceSubscriptions.Select(subscription => subscription.ServiceCatalogItem.Name).ToList(),
                 CurrentContractId = o.Contracts
@@ -143,6 +144,7 @@ public class OrganizationService : IOrganizationService
             Phone = org.Phone,
             Address = org.Address,
             ProjectCount = org.Projects.Count,
+            ProjectIds = org.Projects.Select(project => project.Id).ToList(),
             ServiceCatalogItemIds = org.ServiceSubscriptions.Select(subscription => subscription.ServiceCatalogItemId).ToList(),
             ServiceNames = org.ServiceSubscriptions.Select(subscription => subscription.ServiceCatalogItem.Name).ToList(),
             CurrentContractId = currentContract?.Id,
@@ -155,8 +157,10 @@ public class OrganizationService : IOrganizationService
             Projects = org.Projects.Select(p => new ProjectSummaryDto
             {
                 Id = p.Id,
-                OrganizationId = p.OrganizationId,
+                OrganizationId = org.Id,
                 OrganizationName = org.Name,
+                OrganizationIds = new List<Guid> { org.Id },
+                OrganizationNames = new List<string> { org.Name },
                 Name = p.Name,
                 Description = p.Description,
                 Status = p.Status,
@@ -175,10 +179,6 @@ public class OrganizationService : IOrganizationService
     {
         OrganizationContractRules.ValidateDates(dto.ContractStartDate, dto.ContractEndDate);
         OrganizationContractRules.ValidateDocument(document);
-        if (dto.ServiceCatalogItemIds == null || dto.ServiceCatalogItemIds.Count == 0)
-        {
-            throw new BadRequestException("Select at least one project or service from the catalog.");
-        }
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var organization = new Organization
@@ -193,7 +193,21 @@ public class OrganizationService : IOrganizationService
         };
 
         _dbContext.Organizations.Add(organization);
-        await SetServiceSubscriptionsAsync(organization.Id, dto.ServiceCatalogItemIds);
+
+        var newProjects = CreateProjectsFromNames(dto.NewProjectNames);
+        var requestedProjectIds = (dto.ProjectIds ?? new List<Guid>())
+            .Concat(newProjects.Select(project => project.Id))
+            .ToList();
+        await SetProjectLinksAsync(
+            organization.Id,
+            requestedProjectIds,
+            newProjects.Select(project => project.Id).ToHashSet());
+
+        if (dto.ServiceCatalogItemIds is { Count: > 0 })
+        {
+            await SetServiceSubscriptionsAsync(organization.Id, dto.ServiceCatalogItemIds);
+        }
+
         _dbContext.OrganizationContracts.Add(
             OrganizationContractRules.Create(organization.Id, dto.ContractStartDate, dto.ContractEndDate, document));
         await AddOrganizationNotificationsAsync(
@@ -239,6 +253,27 @@ public class OrganizationService : IOrganizationService
         organization.Phone = dto.Phone?.Trim();
         organization.Address = dto.Address?.Trim();
         organization.UpdatedAt = DateTime.UtcNow;
+
+        if (dto.ProjectIds != null || (dto.NewProjectNames != null && dto.NewProjectNames.Count > 0))
+        {
+            var newProjects = CreateProjectsFromNames(dto.NewProjectNames);
+            var requestedProjectIds = dto.ProjectIds;
+            if (requestedProjectIds == null)
+            {
+                requestedProjectIds = await _dbContext.OrganizationProjects
+                    .Where(link => link.OrganizationId == organization.Id)
+                    .Select(link => link.ProjectId)
+                    .ToListAsync();
+            }
+
+            var allProjectIds = requestedProjectIds
+                .Concat(newProjects.Select(project => project.Id))
+                .ToList();
+            await SetProjectLinksAsync(
+                organization.Id,
+                allProjectIds,
+                newProjects.Select(project => project.Id).ToHashSet());
+        }
 
         if (dto.ServiceCatalogItemIds != null)
         {
@@ -398,10 +433,26 @@ public class OrganizationService : IOrganizationService
     {
         var settings = await _dbContext.SystemSettings
             .AsNoTracking()
-            .FirstOrDefaultAsync(setting => setting.Key == ConfigurationService.ContractRenewalNoticeDaysKey);
-        var noticeDays = int.TryParse(settings?.Value, out var configuredDays)
+            .Where(setting => setting.Key == ConfigurationService.ContractRenewalNoticeDaysKey ||
+                              setting.Key == ConfigurationService.RenewalRemindersEnabledKey ||
+                              setting.Key == ConfigurationService.NotifyAdminsOnContractEventsKey)
+            .ToListAsync();
+        var noticeDays = int.TryParse(
+            settings.FirstOrDefault(s => s.Key == ConfigurationService.ContractRenewalNoticeDaysKey)?.Value,
+            out var configuredDays)
             ? Math.Clamp(configuredDays, 0, 3650)
             : 30;
+        var remindersEnabled = !bool.TryParse(
+            settings.FirstOrDefault(s => s.Key == ConfigurationService.RenewalRemindersEnabledKey)?.Value,
+            out var remindersValue) || remindersValue;
+        var notifyAdmins = bool.TryParse(
+            settings.FirstOrDefault(s => s.Key == ConfigurationService.NotifyAdminsOnContractEventsKey)?.Value,
+            out var notifyAdminsValue) && notifyAdminsValue;
+
+        var recipients = notifyAdmins
+            ? new[] { UserRole.SupportHead, UserRole.MarketingHead, UserRole.Admin }
+            : new[] { UserRole.SupportHead, UserRole.MarketingHead };
+
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var now = DateTime.UtcNow;
 
@@ -417,21 +468,25 @@ public class OrganizationService : IOrganizationService
             contract.Organization.UpdatedAt = now;
             await AddOrganizationNotificationsAsync(
                 contract.OrganizationId,
-                new[] { UserRole.SupportHead, UserRole.MarketingHead },
+                recipients,
                 "Customer Contract Expired",
                 $"Support coverage for '{contract.Organization.Name}' ended on {contract.EndDate:yyyy-MM-dd}. The organization is now inactive.",
                 "ContractExpired");
         }
 
-        var noticeDate = today.AddDays(noticeDays);
-        var contractsNeedingNotice = await _dbContext.OrganizationContracts
-            .Include(contract => contract.Organization)
-            .Where(contract =>
-                contract.Status == OrganizationContractStatus.Current &&
-                contract.RenewalNoticeSentAt == null &&
-                contract.EndDate >= today &&
-                contract.EndDate <= noticeDate)
-            .ToListAsync();
+        var contractsNeedingNotice = new List<OrganizationContract>();
+        if (remindersEnabled)
+        {
+            var noticeDate = today.AddDays(noticeDays);
+            contractsNeedingNotice = await _dbContext.OrganizationContracts
+                .Include(contract => contract.Organization)
+                .Where(contract =>
+                    contract.Status == OrganizationContractStatus.Current &&
+                    contract.RenewalNoticeSentAt == null &&
+                    contract.EndDate >= today &&
+                    contract.EndDate <= noticeDate)
+                .ToListAsync();
+        }
 
         foreach (var contract in contractsNeedingNotice)
         {
@@ -439,7 +494,7 @@ public class OrganizationService : IOrganizationService
             var daysRemaining = contract.EndDate.DayNumber - today.DayNumber;
             await AddOrganizationNotificationsAsync(
                 contract.OrganizationId,
-                new[] { UserRole.SupportHead, UserRole.MarketingHead },
+                recipients,
                 "Customer Contract Renewal Decision Needed",
                 $"'{contract.Organization.Name}' support contract ends on {contract.EndDate:yyyy-MM-dd} ({daysRemaining} days remaining). Coordinate renewal or allow coverage to expire.",
                 "ContractRenewalDue");
@@ -453,6 +508,158 @@ public class OrganizationService : IOrganizationService
                 expiredContracts.Count,
                 contractsNeedingNotice.Count);
         }
+    }
+
+    private List<Project> CreateProjectsFromNames(IEnumerable<string>? projectNames)
+    {
+        var projects = new List<Project>();
+        if (projectNames == null)
+        {
+            return projects;
+        }
+
+        foreach (var rawName in projectNames)
+        {
+            var name = rawName?.Trim();
+            if (string.IsNullOrWhiteSpace(name) ||
+                projects.Any(project => project.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            var project = new Project
+            {
+                Id = Guid.NewGuid(),
+                Name = name,
+                Status = ProjectStatus.Active,
+                CreatedAt = DateTime.UtcNow
+            };
+            _dbContext.Projects.Add(project);
+            projects.Add(project);
+        }
+
+        return projects;
+    }
+
+    private async Task SetProjectLinksAsync(
+        Guid organizationId,
+        IEnumerable<Guid> projectIds,
+        IReadOnlySet<Guid> newlyCreatedProjectIds)
+    {
+        var requestedIds = projectIds.Distinct().ToList();
+        var existingProjectIds = requestedIds.Count == 0
+            ? new List<Guid>()
+            : await _dbContext.Projects
+                .Where(project => requestedIds.Contains(project.Id))
+                .Select(project => project.Id)
+                .ToListAsync();
+
+        var missingIds = requestedIds
+            .Where(id => !newlyCreatedProjectIds.Contains(id) && !existingProjectIds.Contains(id))
+            .ToList();
+        if (missingIds.Count > 0)
+        {
+            throw new BadRequestException("One or more selected projects no longer exist.");
+        }
+
+        var currentLinks = await _dbContext.OrganizationProjects
+            .Where(link => link.OrganizationId == organizationId)
+            .ToListAsync();
+        var currentProjectIds = currentLinks.Select(link => link.ProjectId).ToHashSet();
+
+        _dbContext.OrganizationProjects.RemoveRange(
+            currentLinks.Where(link => !requestedIds.Contains(link.ProjectId)));
+
+        var addedProjectIds = requestedIds.Where(id => !currentProjectIds.Contains(id)).ToList();
+        foreach (var projectId in addedProjectIds)
+        {
+            _dbContext.OrganizationProjects.Add(new OrganizationProject
+            {
+                OrganizationId = organizationId,
+                ProjectId = projectId,
+                AddedAt = DateTime.UtcNow
+            });
+        }
+
+        await SyncProjectContactsForOrganizationAsync(
+            organizationId,
+            addedProjectIds.Where(id => !newlyCreatedProjectIds.Contains(id)).ToList());
+    }
+
+    private async Task SyncProjectContactsForOrganizationAsync(
+        Guid organizationId,
+        IReadOnlyCollection<Guid> projectIds)
+    {
+        if (projectIds.Count == 0)
+        {
+            return;
+        }
+
+        var projects = await _dbContext.Projects
+            .AsNoTracking()
+            .Include(project => project.ProjectModules)
+            .Where(project => projectIds.Contains(project.Id))
+            .ToListAsync();
+
+        var existingContacts = await _dbContext.ContactPersons
+            .Where(contact => contact.OrganizationId == organizationId &&
+                              contact.ProjectId != null &&
+                              projectIds.Contains(contact.ProjectId.Value))
+            .Select(contact => new { contact.ProjectId, contact.ProjectModuleId, contact.IsPrimary })
+            .ToListAsync();
+        var existingKeys = existingContacts
+            .Select(contact => (contact.ProjectId, contact.ProjectModuleId, contact.IsPrimary))
+            .ToHashSet();
+
+        foreach (var project in projects)
+        {
+            AddContactIfMissing(organizationId, project.Id, null,
+                project.ContactPersonName, project.ContactPersonPhone, true, existingKeys);
+            AddContactIfMissing(organizationId, project.Id, null,
+                project.SecondaryContactPersonName, project.SecondaryContactPersonPhone, false, existingKeys);
+
+            foreach (var module in project.ProjectModules)
+            {
+                AddContactIfMissing(organizationId, project.Id, module.Id,
+                    module.ContactPersonName, module.ContactPersonPhone, true, existingKeys);
+                AddContactIfMissing(organizationId, project.Id, module.Id,
+                    module.SecondaryContactPersonName, module.SecondaryContactPersonPhone, false, existingKeys);
+            }
+        }
+    }
+
+    private void AddContactIfMissing(
+        Guid organizationId,
+        Guid projectId,
+        Guid? projectModuleId,
+        string? name,
+        string? phone,
+        bool isPrimary,
+        HashSet<(Guid?, Guid?, bool)> existingKeys)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(phone))
+        {
+            return;
+        }
+
+        var key = ((Guid?)projectId, projectModuleId, isPrimary);
+        if (!existingKeys.Add(key))
+        {
+            return;
+        }
+
+        _dbContext.ContactPersons.Add(new ContactPerson
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = organizationId,
+            ProjectId = projectId,
+            ProjectModuleId = projectModuleId,
+            FullName = name.Trim(),
+            Phone = phone.Trim(),
+            IsPrimary = isPrimary,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        });
     }
 
     private async Task SetServiceSubscriptionsAsync(Guid organizationId, IEnumerable<Guid>? serviceCatalogItemIds)

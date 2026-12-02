@@ -145,8 +145,8 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
             style={{
               padding: '12px 14px',
               borderRadius: '8px',
-              backgroundColor: '#f9fafb',
-              border: '1px solid #e5e7eb',
+              backgroundColor: 'var(--bg-secondary-surface)',
+              border: '1px solid var(--border)',
               fontSize: '0.82rem',
               display: 'flex',
               flexDirection: 'column',
@@ -154,7 +154,7 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#111827' }}>
+              <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-dark)' }}>
                 {lead.organizationName}
               </span>
               <Badge variant="success">Stage: {lead.stageName}</Badge>
@@ -268,7 +268,7 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
               Cancel
             </Button>
             <Button type="submit" variant="primary" size="sm" isLoading={isLoading}>
-              ⚡ Convert & Provision Client
+              Convert & provision client
             </Button>
           </div>
         </form>

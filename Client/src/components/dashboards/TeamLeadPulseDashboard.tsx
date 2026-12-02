@@ -125,9 +125,9 @@ export const TeamLeadPulseDashboard: React.FC<TeamLeadPulseDashboardProps> = ({
   }, [scheduleItems, currentSchedule, agentPerformanceData]);
 
   const statusSegments = [
-    { label: 'Completed', value: metrics.completed, color: '#10B981' },
-    { label: 'Pending', value: metrics.pending, color: '#F59E0B' },
-    { label: 'Skipped', value: metrics.skipped, color: '#EF4444' },
+    { label: 'Completed', value: metrics.completed, color: 'var(--status-green)' },
+    { label: 'Pending', value: metrics.pending, color: 'var(--status-amber)' },
+    { label: 'Skipped', value: metrics.skipped, color: 'var(--status-red)' },
   ];
 
   const agentItems = metrics.rankedAgents.map((agent) => ({
@@ -324,32 +324,32 @@ export const TeamLeadPulseDashboard: React.FC<TeamLeadPulseDashboardProps> = ({
           }
         >
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem', marginBottom: '1rem' }}>
-            <div style={{ padding: '0.75rem', background: 'var(--bg-card, #f8fafc)', borderRadius: '0.375rem', border: '1px solid var(--border-color, #e2e8f0)', textAlign: 'center' }}>
-              <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block' }}>Open Incidents</span>
-              <strong style={{ fontSize: '1.25rem', color: '#2563eb' }}>
+            <div style={{ padding: '0.75rem', background: 'var(--bg-card)', borderRadius: '0.375rem', border: '1px solid var(--border)', textAlign: 'center' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>Open Incidents</span>
+              <strong style={{ fontSize: '1.25rem', color: 'var(--primary)' }}>
                 {ticketAnalytics?.openTickets || 0}
               </strong>
             </div>
-            <div style={{ padding: '0.75rem', background: 'var(--bg-card, #f8fafc)', borderRadius: '0.375rem', border: '1px solid var(--border-color, #e2e8f0)', textAlign: 'center' }}>
-              <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block' }}>Resolved</span>
-              <strong style={{ fontSize: '1.25rem', color: '#16a34a' }}>
+            <div style={{ padding: '0.75rem', background: 'var(--bg-card)', borderRadius: '0.375rem', border: '1px solid var(--border)', textAlign: 'center' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>Resolved</span>
+              <strong style={{ fontSize: '1.25rem', color: 'var(--status-green)' }}>
                 {ticketAnalytics?.resolvedTickets || 0}
               </strong>
             </div>
-            <div style={{ padding: '0.75rem', background: (ticketAnalytics?.breachedTickets || 0) > 0 ? '#fef2f2' : 'var(--bg-card, #f8fafc)', borderRadius: '0.375rem', border: `1px solid ${(ticketAnalytics?.breachedTickets || 0) > 0 ? '#fecaca' : 'var(--border-color, #e2e8f0)'}`, textAlign: 'center' }}>
-              <span style={{ fontSize: '0.75rem', color: (ticketAnalytics?.breachedTickets || 0) > 0 ? '#dc2626' : '#64748b', display: 'block' }}>Breached SLA</span>
-              <strong style={{ fontSize: '1.25rem', color: (ticketAnalytics?.breachedTickets || 0) > 0 ? '#dc2626' : '#16a34a' }}>
+            <div style={{ padding: '0.75rem', background: (ticketAnalytics?.breachedTickets || 0) > 0 ? 'var(--status-red-bg)' : 'var(--bg-card)', borderRadius: '0.375rem', border: `1px solid ${(ticketAnalytics?.breachedTickets || 0) > 0 ? 'var(--status-red-border)' : 'var(--border)'}`, textAlign: 'center' }}>
+              <span style={{ fontSize: '0.75rem', color: (ticketAnalytics?.breachedTickets || 0) > 0 ? 'var(--status-red)' : 'var(--text-muted)', display: 'block' }}>Breached SLA</span>
+              <strong style={{ fontSize: '1.25rem', color: (ticketAnalytics?.breachedTickets || 0) > 0 ? 'var(--status-red)' : 'var(--status-green)' }}>
                 {ticketAnalytics?.breachedTickets || 0}
               </strong>
             </div>
           </div>
-          <div style={{ fontSize: '0.825rem', color: '#475569', display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderTop: '1px solid #f1f5f9' }}>
+          <div style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderTop: '1px solid var(--border-light)' }}>
             <span>Ethiopian SLA Compliance Rate:</span>
-            <strong style={{ color: (ticketAnalytics?.slaComplianceRate || 100) >= 90 ? '#16a34a' : '#d97706' }}>
+            <strong style={{ color: (ticketAnalytics?.slaComplianceRate || 100) >= 90 ? 'var(--status-green)' : 'var(--status-amber)' }}>
               {ticketAnalytics?.slaComplianceRate.toFixed(1) || '100'}%
             </strong>
           </div>
-          <div style={{ fontSize: '0.825rem', color: '#475569', display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0' }}>
+          <div style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0' }}>
             <span>Critical / Blocker Tickets:</span>
             <strong>{ticketAnalytics?.criticalTickets || 0}</strong>
           </div>

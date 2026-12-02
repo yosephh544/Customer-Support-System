@@ -93,7 +93,7 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
       {error && <Alert variant="error" message={error} onClose={() => setError(null)} />}
 
       {isLoading ? (
-        <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>
+        <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
           Loading ticket discussion...
         </div>
       ) : ticket ? (
@@ -101,10 +101,10 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
           {/* Ticket Metadata Bar */}
           <div
             style={{
-              background: '#f8fafc',
+              background: 'var(--bg-app)',
               padding: '1rem',
               borderRadius: '0.5rem',
-              border: '1px solid #e2e8f0',
+              border: '1px solid var(--border)',
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
               gap: '0.75rem',
@@ -112,48 +112,48 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
             }}
           >
             <div>
-              <span style={{ color: '#64748b', display: 'block' }}>System:</span>
-              <strong style={{ color: '#1e293b' }}>{ticket.projectName}</strong>
+              <span style={{ color: 'var(--text-muted)', display: 'block' }}>System:</span>
+              <strong style={{ color: 'var(--text-dark)' }}>{ticket.projectName}</strong>
             </div>
             <div>
-              <span style={{ color: '#64748b', display: 'block' }}>Status:</span>
+              <span style={{ color: 'var(--text-muted)', display: 'block' }}>Status:</span>
               <div>{getStatusBadge(ticket.status)}</div>
             </div>
             <div>
-              <span style={{ color: '#64748b', display: 'block' }}>Priority:</span>
-              <strong style={{ color: '#1e293b' }}>{ticket.priority}</strong>
+              <span style={{ color: 'var(--text-muted)', display: 'block' }}>Priority:</span>
+              <strong style={{ color: 'var(--text-dark)' }}>{ticket.priority}</strong>
             </div>
             <div>
-              <span style={{ color: '#64748b', display: 'block' }}>Warranty Status:</span>
-              <strong style={{ color: ticket.isWarrantyCovered ? '#15803d' : '#b45309' }}>
-                {ticket.isWarrantyCovered ? '✅ Warranty Active' : '⚠️ Standard Queue'}
+              <span style={{ color: 'var(--text-muted)', display: 'block' }}>Warranty Status:</span>
+              <strong style={{ color: ticket.isWarrantyCovered ? 'var(--status-green)' : 'var(--status-amber)' }}>
+                {ticket.isWarrantyCovered ? 'Warranty Active' : 'Standard Queue'}
               </strong>
             </div>
             <div>
-              <span style={{ color: '#64748b', display: 'block' }}>Created:</span>
-              <span style={{ color: '#475569' }}>
+              <span style={{ color: 'var(--text-muted)', display: 'block' }}>Created:</span>
+              <span style={{ color: 'var(--text-secondary)' }}>
                 {new Date(ticket.createdAt).toLocaleDateString()}
               </span>
             </div>
           </div>
 
           {/* Issue Description */}
-          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '1rem' }}>
-            <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.9rem', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '0.5rem', padding: '1rem' }}>
+            <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.9rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Issue Description
             </h4>
-            <p style={{ margin: 0, fontSize: '0.925rem', color: '#1e293b', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
+            <p style={{ margin: 0, fontSize: '0.925rem', color: 'var(--text-dark)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
               {ticket.description}
             </p>
           </div>
 
           {/* Resolution Summary (if resolved) */}
           {ticket.resolutionSummary && (
-            <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '0.5rem', padding: '1rem' }}>
-              <h4 style={{ margin: '0 0 0.25rem 0', fontSize: '0.9rem', color: '#065f46' }}>
-                🎉 Engineering Resolution Summary
+            <div style={{ background: 'var(--status-green-bg)', border: '1px solid var(--status-green-border)', borderRadius: '0.5rem', padding: '1rem' }}>
+              <h4 style={{ margin: '0 0 0.25rem 0', fontSize: '0.9rem', color: 'var(--status-green)' }}>
+                Engineering Resolution Summary
               </h4>
-              <p style={{ margin: 0, fontSize: '0.9rem', color: '#047857', whiteSpace: 'pre-wrap' }}>
+              <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--status-green)', whiteSpace: 'pre-wrap' }}>
                 {ticket.resolutionSummary}
               </p>
             </div>
@@ -161,7 +161,7 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
 
           {/* Conversation Thread */}
           <div>
-            <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '1rem', color: '#1e293b', fontWeight: 600 }}>
+            <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '1rem', color: 'var(--text-dark)', fontWeight: 600 }}>
               Discussion Thread ({messages.length})
             </h4>
 
@@ -176,7 +176,7 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
               }}
             >
               {messages.length === 0 ? (
-                <div style={{ padding: '1rem', textAlign: 'center', color: '#94a3b8', fontStyle: 'italic', fontSize: '0.875rem' }}>
+                <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-light)', fontStyle: 'italic', fontSize: '0.875rem' }}>
                   No messages yet. Our support engineering desk will review and reply shortly.
                 </div>
               ) : (
@@ -184,8 +184,8 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
                   <div
                     key={msg.id}
                     style={{
-                      background: msg.senderRole === 'Customer' ? '#f0fdf4' : '#f8fafc',
-                      border: `1px solid ${msg.senderRole === 'Customer' ? '#bbf7d0' : '#e2e8f0'}`,
+                      background: msg.senderRole === 'Customer' ? 'var(--primary-light)' : 'var(--bg-secondary-surface)',
+                      border: `1px solid ${msg.senderRole === 'Customer' ? 'var(--primary-border)' : 'var(--border)'}`,
                       borderRadius: '0.5rem',
                       padding: '0.75rem 1rem',
                       alignSelf: msg.senderRole === 'Customer' ? 'flex-end' : 'flex-start',
@@ -193,17 +193,17 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '0.25rem' }}>
-                      <span style={{ fontWeight: 600, fontSize: '0.825rem', color: '#0f172a' }}>
+                      <span style={{ fontWeight: 600, fontSize: '0.825rem', color: 'var(--text-dark)' }}>
                         {msg.senderName || 'Representative'}
-                        <span style={{ fontWeight: 400, color: '#64748b', marginLeft: '0.35rem', fontSize: '0.75rem' }}>
+                        <span style={{ fontWeight: 400, color: 'var(--text-muted)', marginLeft: '0.35rem', fontSize: '0.75rem' }}>
                           ({msg.senderRole === 'Customer' ? 'Your Team' : 'DAFTECH Support'})
                         </span>
                       </span>
-                      <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>
                         {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
-                    <p style={{ margin: 0, fontSize: '0.875rem', color: '#334155', whiteSpace: 'pre-wrap' }}>
+                    <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>
                       {msg.message}
                     </p>
                   </div>
@@ -214,7 +214,7 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
 
           {/* Reply Form */}
           {ticket.status !== 'Closed' && (
-            <form onSubmit={handleSendReply} style={{ borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
+            <form onSubmit={handleSendReply} style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <input
                   type="text"
@@ -226,7 +226,7 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
                     flex: 1,
                     padding: '0.625rem 0.875rem',
                     borderRadius: '0.375rem',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid var(--border-strong)',
                     fontSize: '0.875rem',
                   }}
                 />

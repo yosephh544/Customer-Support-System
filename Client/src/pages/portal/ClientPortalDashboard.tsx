@@ -4,6 +4,13 @@ import { GuidedTicketWizardModal } from '../../components/portal/GuidedTicketWiz
 import { Badge } from '../../components/common/Badge';
 import { Button } from '../../components/common/Button';
 import { Alert } from '../../components/common/Alert';
+import {
+  AlertTriangleIcon,
+  BuildingIcon,
+  MessageSquareIcon,
+  PlusIcon,
+  ShieldCheckIcon,
+} from '../../components/icons/Icons';
 import type { PortalDashboardDto, Ticket } from '../../types';
 
 interface ClientPortalDashboardProps {
@@ -71,7 +78,7 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
 
   if (isLoading) {
     return (
-      <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>
+      <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
         <p>Loading your DAFTECH Client Support Portal...</p>
       </div>
     );
@@ -84,8 +91,8 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
       {/* Hero Welcome Card */}
       <div
         style={{
-          background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-          color: '#ffffff',
+          background: 'var(--gradient-sidebar)',
+          color: 'var(--sidebar-text-active)',
           borderRadius: '1rem',
           padding: '2rem',
           marginBottom: '2rem',
@@ -99,13 +106,13 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
       >
         <div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(255,255,255,0.1)', padding: '0.35rem 0.85rem', borderRadius: '9999px', fontSize: '0.8rem', marginBottom: '0.75rem' }}>
-            <span>🏢</span>
+            <BuildingIcon size={14} aria-hidden="true" />
             <span>Customer Organization: <strong>{dashboard?.organizationName || 'Client Portal'}</strong></span>
           </div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 700, margin: '0 0 0.5rem 0', letterSpacing: '-0.025em' }}>
             Welcome to DAFTECH Client Support Hub
           </h1>
-          <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.95rem', maxWidth: '650px' }}>
+          <p style={{ margin: 0, color: 'var(--text-light)', fontSize: '0.95rem', maxWidth: '650px' }}>
             Track engineering tickets in real-time, view your software warranty SLA compliance, and request new module additions or refresher trainings.
           </p>
         </div>
@@ -115,14 +122,13 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
             variant="primary"
             onClick={() => setIsTicketModalOpen(true)}
             style={{
-              backgroundColor: '#2563eb',
               padding: '0.75rem 1.25rem',
               fontWeight: 600,
               fontSize: '0.95rem',
-              boxShadow: '0 4px 12px rgba(37, 99, 235, 0.35)',
+              boxShadow: '0 4px 12px rgba(79, 70, 229, 0.35)',
             }}
           >
-            ⚡ Submit Support Ticket
+            Submit support ticket
           </Button>
           {onNavigateToServices && (
             <Button
@@ -130,12 +136,12 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
               onClick={onNavigateToServices}
               style={{
                 borderColor: 'rgba(255, 255, 255, 0.3)',
-                color: '#ffffff',
+                color: 'var(--sidebar-text-active)',
                 padding: '0.75rem 1.25rem',
                 fontWeight: 600,
               }}
             >
-              ✨ Request Expansion
+              <PlusIcon size={15} aria-hidden="true" /> Request expansion
             </Button>
           )}
         </div>
@@ -143,50 +149,50 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
 
       {/* KPI Metric Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.25rem', marginBottom: '2rem' }}>
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.75rem', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ color: '#64748b', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem' }}>
+        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem' }}>
             Active Tickets
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 700, color: '#0f172a' }}>
+          <div style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--text-dark)' }}>
             {dashboard?.activeTicketsCount || 0}
           </div>
-          <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '0.25rem' }}>
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
             Currently under engineering resolution
           </div>
         </div>
 
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.75rem', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ color: '#64748b', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem' }}>
+        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem' }}>
             SLA At Risk / Breached
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 700, color: (dashboard?.breachedTicketsCount || 0) > 0 ? '#ef4444' : '#10b981' }}>
+          <div style={{ fontSize: '2rem', fontWeight: 700, color: (dashboard?.breachedTicketsCount || 0) > 0 ? 'var(--status-red)' : 'var(--status-green)' }}>
             {dashboard?.breachedTicketsCount || 0}
           </div>
-          <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '0.25rem' }}>
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
             Tickets exceeding standard resolution hours
           </div>
         </div>
 
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.75rem', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ color: '#64748b', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem' }}>
+        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem' }}>
             Active Software Systems
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 700, color: '#0f172a' }}>
+          <div style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--text-dark)' }}>
             {dashboard?.activeProjects.length || 0}
           </div>
-          <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '0.25rem' }}>
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
             Deployed projects in production
           </div>
         </div>
 
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.75rem', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-          <div style={{ color: '#64748b', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem' }}>
+        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem' }}>
             Pending Service Requests
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 700, color: '#6366f1' }}>
+          <div style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--primary)' }}>
             {dashboard?.pendingRequestsCount || 0}
           </div>
-          <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '0.25rem' }}>
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
             Add-on modules & trainings in review
           </div>
         </div>
@@ -194,13 +200,13 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
 
       {/* Systems & Warranty Protection Section */}
       <div style={{ marginBottom: '2.5rem' }}>
-        <h2 style={{ fontSize: '1.25rem', fontWeight: 600, color: '#0f172a', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span>🛡️</span> Your Supported Systems & Warranty Windows
+        <h2 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-dark)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <ShieldCheckIcon size={18} aria-hidden="true" /> Your Supported Systems & Warranty Windows
         </h2>
 
         {dashboard?.activeProjects.length === 0 ? (
-          <div style={{ background: '#f8fafc', padding: '2rem', textAlign: 'center', borderRadius: '0.5rem', border: '1px dashed #cbd5e1' }}>
-            <p style={{ color: '#64748b', margin: 0 }}>No active software projects registered under this organization.</p>
+          <div style={{ background: 'var(--bg-app)', padding: '2rem', textAlign: 'center', borderRadius: '0.5rem', border: '1px dashed var(--border-strong)' }}>
+            <p style={{ color: 'var(--text-muted)', margin: 0 }}>No active software projects registered under this organization.</p>
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: '1.25rem' }}>
@@ -208,8 +214,8 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
               <div
                 key={project.id}
                 style={{
-                  background: '#ffffff',
-                  border: `1px solid ${project.isWarrantyActive ? '#cbd5e1' : '#fecaca'}`,
+                  background: 'var(--bg-surface)',
+                  border: `1px solid ${project.isWarrantyActive ? 'var(--border-strong)' : 'var(--status-red-border)'}`,
                   borderRadius: '0.75rem',
                   padding: '1.5rem',
                   boxShadow: '0 2px 4px rgba(0,0,0,0.03)',
@@ -220,7 +226,7 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
               >
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
-                    <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: '#0f172a', margin: 0 }}>
+                    <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-dark)', margin: 0 }}>
                       {project.name}
                     </h3>
                     <span
@@ -229,16 +235,25 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
                         borderRadius: '9999px',
                         fontSize: '0.75rem',
                         fontWeight: 600,
-                        backgroundColor: project.isWarrantyActive ? '#dcfce7' : '#fee2e2',
-                        color: project.isWarrantyActive ? '#15803d' : '#b91c1c',
+                        backgroundColor: project.isWarrantyActive ? 'var(--status-green-bg)' : 'var(--status-red-bg)',
+                        color: project.isWarrantyActive ? 'var(--status-green)' : 'var(--status-red)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.3rem',
                       }}
                     >
-                      {project.isWarrantyActive ? '✅ Active Warranty' : '⚠️ Expired'}
+                      {project.isWarrantyActive ? (
+                        'Active warranty'
+                      ) : (
+                        <>
+                          <AlertTriangleIcon size={12} aria-hidden="true" /> Expired
+                        </>
+                      )}
                     </span>
                   </div>
 
                   {project.description && (
-                    <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '0.75rem' }}>
+                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
                       {project.description}
                     </p>
                   )}
@@ -248,8 +263,8 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
                       <span
                         key={idx}
                         style={{
-                          background: '#f1f5f9',
-                          color: '#334155',
+                          background: 'var(--bg-secondary-surface)',
+                          color: 'var(--text-secondary)',
                           fontSize: '0.75rem',
                           padding: '0.2rem 0.5rem',
                           borderRadius: '0.25rem',
@@ -261,16 +276,16 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
                   </div>
                 </div>
 
-                <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem', fontSize: '0.825rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b' }}>
+                <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.75rem', fontSize: '0.825rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
                     <span>Warranty Expiry:</span>
-                    <strong style={{ color: '#1e293b' }}>
+                    <strong style={{ color: 'var(--text-dark)' }}>
                       {new Date(project.warrantyExpiryDate).toLocaleDateString()}
                     </strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', marginTop: '0.25rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                     <span>Days Remaining:</span>
-                    <strong style={{ color: project.isWarrantyActive ? '#15803d' : '#b91c1c' }}>
+                    <strong style={{ color: project.isWarrantyActive ? 'var(--status-green)' : 'var(--status-red)' }}>
                       {project.daysRemainingInWarranty > 0
                         ? `${project.daysRemainingInWarranty} days`
                         : 'Support Window Expired'}
@@ -286,8 +301,8 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
       {/* Recent Tickets Section */}
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 600, color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span>🎫</span> Recent Support Tickets
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-dark)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <MessageSquareIcon size={18} aria-hidden="true" /> Recent Support Tickets
           </h2>
           {onNavigateToTickets && (
             <Button variant="outline" size="sm" onClick={onNavigateToTickets}>
@@ -297,17 +312,17 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
         </div>
 
         {dashboard?.recentTickets.length === 0 ? (
-          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.75rem', padding: '2rem', textAlign: 'center' }}>
-            <p style={{ color: '#64748b', margin: '0 0 1rem 0' }}>No tickets logged yet. Need assistance with your software?</p>
+          <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '2rem', textAlign: 'center' }}>
+            <p style={{ color: 'var(--text-muted)', margin: '0 0 1rem 0' }}>No tickets logged yet. Need assistance with your software?</p>
             <Button variant="primary" size="sm" onClick={() => setIsTicketModalOpen(true)}>
               Submit First Ticket
             </Button>
           </div>
         ) : (
-          <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '0.75rem', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: '0.75rem', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
               <thead>
-                <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
+                <tr style={{ background: 'var(--bg-app)', borderBottom: '1px solid var(--border)', color: 'var(--text-secondary)', fontWeight: 600 }}>
                   <th style={{ padding: '0.75rem 1rem' }}>Ticket Number</th>
                   <th style={{ padding: '0.75rem 1rem' }}>Subject</th>
                   <th style={{ padding: '0.75rem 1rem' }}>System</th>
@@ -319,14 +334,14 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
               </thead>
               <tbody>
                 {dashboard?.recentTickets.map((ticket) => (
-                  <tr key={ticket.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '0.875rem 1rem', fontWeight: 600, color: '#2563eb' }}>
+                  <tr key={ticket.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
+                    <td style={{ padding: '0.875rem 1rem', fontWeight: 600, color: 'var(--primary)' }}>
                       {ticket.ticketNumber}
                     </td>
-                    <td style={{ padding: '0.875rem 1rem', color: '#1e293b', fontWeight: 500 }}>
+                    <td style={{ padding: '0.875rem 1rem', color: 'var(--text-dark)', fontWeight: 500 }}>
                       {ticket.title}
                     </td>
-                    <td style={{ padding: '0.875rem 1rem', color: '#64748b' }}>
+                    <td style={{ padding: '0.875rem 1rem', color: 'var(--text-muted)' }}>
                       {ticket.projectName}
                     </td>
                     <td style={{ padding: '0.875rem 1rem' }}>
@@ -339,9 +354,9 @@ export const ClientPortalDashboard: React.FC<ClientPortalDashboardProps> = ({
                         {ticket.status}
                       </Badge>
                     </td>
-                    <td style={{ padding: '0.875rem 1rem', fontSize: '0.8rem', color: ticket.slaBreached ? '#dc2626' : '#16a34a' }}>
+                    <td style={{ padding: '0.875rem 1rem', fontSize: '0.8rem', color: ticket.slaBreached ? 'var(--status-red)' : 'var(--status-green)' }}>
                       {ticket.slaBreached
-                        ? '⚠️ SLA Breached'
+                        ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}><AlertTriangleIcon size={12} aria-hidden="true" /> SLA breached</span>
                         : `${ticket.remainingWorkingHours.toFixed(1)}h remaining`}
                     </td>
                     <td style={{ padding: '0.875rem 1rem', textAlign: 'right' }}>

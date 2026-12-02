@@ -1,19 +1,63 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { configurationApi } from '../../api/configurationApi';
 import { Alert } from '../../components/common/Alert';
 import { Button } from '../../components/common/Button';
-import { Input } from '../../components/common/Input';
-import { SettingsIcon } from '../../components/icons/Icons';
+import { Select } from '../../components/common/Select';
+import { CalendarIcon, ShieldIcon } from '../../components/icons/Icons';
 import type { SystemConfiguration } from '../../types';
 
 const MIN_TARGET = 1;
 const MAX_TARGET = 10;
 
+const BASE_HOURS = Array.from({ length: 13 }, (_, index) => index + 6); // 06:00 - 18:00
+const BASE_NOTICE_DAYS = [0, 7, 14, 30, 45, 60, 90, 180];
+
+interface ToggleRowProps {
+  id: string;
+  label: string;
+  description: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+const ToggleRow: React.FC<ToggleRowProps> = ({
+  id,
+  label,
+  description,
+  checked,
+  disabled,
+  onChange,
+}) => (
+  <div className="config-toggle-row">
+    <div className="config-toggle-text">
+      <span className="config-toggle-label" id={`${id}-label`}>
+        {label}
+      </span>
+      <span className="config-toggle-desc">{description}</span>
+    </div>
+    <label className="config-switch">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        aria-labelledby={`${id}-label`}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span className="config-switch-track" aria-hidden="true" />
+      <span className="config-switch-thumb" aria-hidden="true" />
+    </label>
+  </div>
+);
+
 export const ConfigurationPage: React.FC = () => {
   const [configuration, setConfiguration] = useState<SystemConfiguration | null>(null);
   const [defaultTarget, setDefaultTarget] = useState('1');
   const [maxTarget, setMaxTarget] = useState('10');
+  const [startHour, setStartHour] = useState('9');
   const [contractRenewalNoticeDays, setContractRenewalNoticeDays] = useState('30');
+  const [renewalRemindersEnabled, setRenewalRemindersEnabled] = useState(true);
+  const [notifyAdmins, setNotifyAdmins] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [pageError, setPageError] = useState<{ message: string; details?: string[] } | null>(null);
@@ -21,9 +65,12 @@ export const ConfigurationPage: React.FC = () => {
 
   const applyConfiguration = (config: SystemConfiguration) => {
     setConfiguration(config);
-    setDefaultTarget(String(config.defaultDailyTouchpointTarget));
-    setMaxTarget(String(config.maxDailyTouchpointTarget));
-    setContractRenewalNoticeDays(String(config.contractRenewalNoticeDays));
+    setDefaultTarget(String(config.defaultDailyTouchpointTarget ?? MIN_TARGET));
+    setMaxTarget(String(config.maxDailyTouchpointTarget ?? MAX_TARGET));
+    setStartHour(String(config.touchpointStartHour ?? 9));
+    setContractRenewalNoticeDays(String(config.contractRenewalNoticeDays ?? 30));
+    setRenewalRemindersEnabled(config.renewalRemindersEnabled ?? true);
+    setNotifyAdmins(config.notifyAdminsOnContractEvents ?? false);
   };
 
   const loadConfiguration = async () => {
@@ -46,32 +93,51 @@ export const ConfigurationPage: React.FC = () => {
     loadConfiguration();
   }, []);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const hourOptions = useMemo(() => {
+    const current = parseInt(startHour, 10);
+    const hours = [...BASE_HOURS];
+    if (!isNaN(current) && !hours.includes(current)) {
+      hours.push(current);
+      hours.sort((a, b) => a - b);
+    }
+    return hours.map((hour) => ({
+      value: String(hour),
+      label: `${String(hour).padStart(2, '0')}:00`,
+    }));
+  }, [startHour]);
+
+  const targetOptions = useMemo(
+    () =>
+      Array.from({ length: MAX_TARGET - MIN_TARGET + 1 }, (_, index) => {
+        const value = MIN_TARGET + index;
+        return { value: String(value), label: String(value) };
+      }),
+    []
+  );
+
+  const noticeOptions = useMemo(() => {
+    const current = parseInt(contractRenewalNoticeDays, 10);
+    const days = [...BASE_NOTICE_DAYS];
+    if (!isNaN(current) && !days.includes(current)) {
+      days.push(current);
+      days.sort((a, b) => a - b);
+    }
+    return days.map((day) => ({
+      value: String(day),
+      label: day === 0 ? 'On the end date' : `${day} days before`,
+    }));
+  }, [contractRenewalNoticeDays]);
+
+  const handleSave = async (event: React.FormEvent) => {
+    event.preventDefault();
     setPageError(null);
     setSuccessMessage(null);
 
     const defaultCount = parseInt(defaultTarget, 10);
     const maxCount = parseInt(maxTarget, 10);
-    const noticeDays = parseInt(contractRenewalNoticeDays, 10);
-
-    if (isNaN(defaultCount) || defaultCount < MIN_TARGET || defaultCount > MAX_TARGET) {
-      setPageError({ message: `Default touchpoints per agent must be between ${MIN_TARGET} and ${MAX_TARGET}.` });
-      return;
-    }
-
-    if (isNaN(maxCount) || maxCount < MIN_TARGET || maxCount > MAX_TARGET) {
-      setPageError({ message: `Maximum touchpoints per agent must be between ${MIN_TARGET} and ${MAX_TARGET}.` });
-      return;
-    }
 
     if (defaultCount > maxCount) {
-      setPageError({ message: 'The default target cannot be greater than the maximum target.' });
-      return;
-    }
-
-    if (isNaN(noticeDays) || noticeDays < 0 || noticeDays > 3650) {
-      setPageError({ message: 'Contract renewal notice must be between 0 and 3650 days.' });
+      setPageError({ message: 'Default touchpoints cannot be higher than the maximum.' });
       return;
     }
 
@@ -80,10 +146,13 @@ export const ConfigurationPage: React.FC = () => {
       const updated = await configurationApi.updateConfiguration({
         defaultDailyTouchpointTarget: defaultCount,
         maxDailyTouchpointTarget: maxCount,
-        contractRenewalNoticeDays: noticeDays,
+        touchpointStartHour: parseInt(startHour, 10),
+        contractRenewalNoticeDays: parseInt(contractRenewalNoticeDays, 10),
+        renewalRemindersEnabled,
+        notifyAdminsOnContractEvents: notifyAdmins,
       });
-      applyConfiguration(updated);
-      setSuccessMessage('Configuration saved. Scheduling and contract policies will use these values on their next processing cycle.');
+      setConfiguration(updated);
+      setSuccessMessage('Settings saved.');
     } catch (err: any) {
       setPageError({
         message: err.message || 'Failed to save system configuration.',
@@ -95,57 +164,24 @@ export const ConfigurationPage: React.FC = () => {
   };
 
   const lastUpdatedLabel = configuration?.updatedAt
-    ? `Last updated ${new Date(configuration.updatedAt).toLocaleString()}${
+    ? `Updated ${new Date(configuration.updatedAt).toLocaleDateString()}${
         configuration.updatedByName ? ` by ${configuration.updatedByName}` : ''
       }`
     : 'Using system defaults';
 
   return (
     <div className="configuration-page">
-      <div className="page-header-row mb-3">
+      <div className="view-headline-row flex-wrap">
         <div>
-          <h2 className="main-page-title">System Configuration</h2>
+          <h2 className="main-page-title">Configuration</h2>
           <p className="main-page-subtitle">
-            Platform-wide settings that drive scheduling automation and other operations.
+            Simple platform settings for scheduling and contract renewals.
           </p>
         </div>
       </div>
 
-      <form onSubmit={handleSave}>
-      <div className="content-card config-section">
-        <div className="config-section-heading">
-          <div className="config-section-icon">
-            <SettingsIcon size={16} />
-          </div>
-          <div>
-            <h3 className="config-section-title">Customer Contract Renewals</h3>
-            <p className="config-section-description">
-              Notify linked customer users, Marketing Heads, and Support Heads before a contract ends.
-              Expired contracts automatically deactivate the organization and stop new support.
-            </p>
-          </div>
-        </div>
-        <div className="config-grid">
-          <Input
-            label="Renewal notice lead time (days)"
-            type="number"
-            min={0}
-            max={3650}
-            required
-            value={contractRenewalNoticeDays}
-            onChange={(e) => setContractRenewalNoticeDays(e.target.value)}
-            helperText="A notice is sent once per contract. Set to 0 to notify on the end date."
-            disabled={isLoading || isSaving}
-          />
-        </div>
-      </div>
-
       {successMessage && (
-        <Alert
-          variant="success"
-          message={successMessage}
-          onClose={() => setSuccessMessage(null)}
-        />
+        <Alert variant="success" message={successMessage} onClose={() => setSuccessMessage(null)} />
       )}
 
       {pageError && (
@@ -156,70 +192,108 @@ export const ConfigurationPage: React.FC = () => {
           onClose={() => setPageError(null)}
           action={
             <Button size="sm" variant="outline" onClick={loadConfiguration}>
-              Retry Connection
+              Retry
             </Button>
           }
         />
       )}
 
-        <div className="content-card config-section">
-          <div className="config-section-heading">
-            <div className="config-section-icon">
-              <SettingsIcon size={16} />
+      <form onSubmit={handleSave}>
+        <div className="config-layout">
+          <section className="content-card config-card" aria-labelledby="config-schedule-title">
+            <div className="config-card-head">
+              <div className="config-section-icon">
+                <CalendarIcon size={16} />
+              </div>
+              <div>
+                <h3 className="config-section-title" id="config-schedule-title">
+                  Support schedule
+                </h3>
+                <p className="config-card-sub">Daily touchpoint generation.</p>
+              </div>
             </div>
-            <div>
-              <h3 className="config-section-title">Touchpoint Scheduling</h3>
-              <p className="config-section-description">
-                Controls how many customer touchpoints the auto-generator creates for each agent every
-                day. Support heads can tune the target per agent, within the maximum allowance set here.
-              </p>
+
+            <div className="config-fields">
+              <Select
+                label="Start time"
+                options={hourOptions}
+                value={startHour}
+                onChange={(event) => setStartHour(event.target.value)}
+                helperText="First visit of the day."
+                disabled={isLoading || isSaving}
+              />
+              <div className="config-grid">
+                <Select
+                  label="Default per agent"
+                  options={targetOptions}
+                  value={defaultTarget}
+                  onChange={(event) => setDefaultTarget(event.target.value)}
+                  helperText="Used when none is set."
+                  disabled={isLoading || isSaving}
+                />
+                <Select
+                  label="Maximum per agent"
+                  options={targetOptions}
+                  value={maxTarget}
+                  onChange={(event) => setMaxTarget(event.target.value)}
+                  helperText="Hard daily cap."
+                  disabled={isLoading || isSaving}
+                />
+              </div>
             </div>
-          </div>
+          </section>
 
-          <div className="config-grid">
-            <Input
-              label="Default touchpoints per agent / day"
-              type="number"
-              min={MIN_TARGET}
-              max={MAX_TARGET}
-              required
-              value={defaultTarget}
-              onChange={(e) => setDefaultTarget(e.target.value)}
-              helperText="Applied when a support head assigns an agent without choosing a number."
-              disabled={isLoading || isSaving}
-            />
-            <Input
-              label="Maximum touchpoints per agent / day"
-              type="number"
-              min={MIN_TARGET}
-              max={MAX_TARGET}
-              required
-              value={maxTarget}
-              onChange={(e) => setMaxTarget(e.target.value)}
-              helperText="Upper limit enforced for every agent assignment and by the auto-generator."
-              disabled={isLoading || isSaving}
-            />
-          </div>
+          <section className="content-card config-card" aria-labelledby="config-contracts-title">
+            <div className="config-card-head">
+              <div className="config-section-icon">
+                <ShieldIcon size={16} />
+              </div>
+              <div>
+                <h3 className="config-section-title" id="config-contracts-title">
+                  Contract renewals
+                </h3>
+                <p className="config-card-sub">Expiry reminders for customer contracts.</p>
+              </div>
+            </div>
 
-          <div className="config-note">
-            <strong>How generation works:</strong> every day of a schedule cycle creates at least one
-            touchpoint for each active agent, up to their configured daily target, capped by the number
-            of active customer contacts. Slots start at 09:00. Per-agent targets are maintained by team
-            leads on Team assignments.
-          </div>
+            <div className="config-fields">
+              <Select
+                label="Reminder lead time"
+                options={noticeOptions}
+                value={contractRenewalNoticeDays}
+                onChange={(event) => setContractRenewalNoticeDays(event.target.value)}
+                helperText="When the team is reminded."
+                disabled={isLoading || isSaving}
+              />
+              <div className="config-toggle-list">
+                <ToggleRow
+                  id="renewal-reminders"
+                  label="Send renewal reminders"
+                  description="Notify support and marketing heads before expiry."
+                  checked={renewalRemindersEnabled}
+                  disabled={isLoading || isSaving}
+                  onChange={setRenewalRemindersEnabled}
+                />
+                <ToggleRow
+                  id="notify-admins"
+                  label="Also notify admins"
+                  description="Copies admins on contract alerts."
+                  checked={notifyAdmins}
+                  disabled={isLoading || isSaving}
+                  onChange={setNotifyAdmins}
+                />
+              </div>
+            </div>
+          </section>
+        </div>
 
-          <div className="config-actions">
-            <span className="config-last-updated">{isLoading ? 'Loading configuration…' : lastUpdatedLabel}</span>
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              isLoading={isSaving}
-              disabled={isLoading}
-            >
-              Save Configuration
-            </Button>
-          </div>
+        <div className="content-card config-save-bar">
+          <span className="config-last-updated">
+            {isLoading ? 'Loading configuration…' : lastUpdatedLabel}
+          </span>
+          <Button type="submit" variant="primary" size="sm" isLoading={isSaving} disabled={isLoading}>
+            Save changes
+          </Button>
         </div>
       </form>
     </div>

@@ -12,7 +12,11 @@ import { Select } from '../../components/common/Select';
 import { Badge } from '../../components/common/Badge';
 import { Alert } from '../../components/common/Alert';
 import {
+  AlertTriangleIcon,
+  CalendarIcon,
   CheckIcon,
+  MailIcon,
+  PhoneIcon,
   StarIcon,
   PdfIcon,
 } from '../../components/icons/Icons';
@@ -421,17 +425,17 @@ export const MyTouchpointsPage: React.FC = () => {
             <div
               className="px-3 py-2 rounded-md flex items-center justify-between text-xs text-muted"
               style={{
-                background: 'var(--surface-subtle, rgba(255, 255, 255, 0.03))',
-                border: '1px solid var(--border-color, rgba(255, 255, 255, 0.06))',
+                background: 'var(--bg-secondary-surface)',
+                border: '1px solid var(--border)',
               }}
             >
               <div className="flex items-center gap-3">
-                {selectedTicket.contactPersonPhone && <span>📞 {selectedTicket.contactPersonPhone}</span>}
-                {selectedTicket.contactPersonEmail && <span>✉️ {selectedTicket.contactPersonEmail}</span>}
+                {selectedTicket.contactPersonPhone && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><PhoneIcon size={12} aria-hidden="true" /> {selectedTicket.contactPersonPhone}</span>}
+                {selectedTicket.contactPersonEmail && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><MailIcon size={12} aria-hidden="true" /> {selectedTicket.contactPersonEmail}</span>}
               </div>
               {selectedTicket.scheduledDate && (
-                <span>
-                  📅 {new Date(selectedTicket.scheduledDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <CalendarIcon size={12} aria-hidden="true" /> {new Date(selectedTicket.scheduledDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
                 </span>
               )}
             </div>
@@ -537,10 +541,10 @@ export const MyTouchpointsPage: React.FC = () => {
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#dc2626' }}>
-                        ⚡ Proactive Escalation Bridge
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', fontWeight: 600, color: 'var(--status-red)' }}>
+                        <AlertTriangleIcon size={13} aria-hidden="true" /> Proactive escalation bridge
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: '#6b7280' }}>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                         Convert this touchpoint feedback into an active reactive ticket with Ethiopian SLA tracking.
                       </div>
                     </div>

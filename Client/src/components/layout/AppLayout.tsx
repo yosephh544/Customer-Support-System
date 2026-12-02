@@ -1,6 +1,15 @@
 import React from 'react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
+import { SubTabNav } from './SubTabNav';
+import type { NavLeaf } from '../../config/navigation';
+
+export interface SubNavConfig {
+  sectionLabel: string;
+  items: NavLeaf[];
+  activeTab: string;
+  onChange: (tabId: string) => void;
+}
 
 export interface AppLayoutProps {
   activeTab: string;
@@ -9,6 +18,7 @@ export interface AppLayoutProps {
   rightActions?: React.ReactNode;
   onPlanWeek?: () => void;
   onReviewEscalations?: () => void;
+  subNav?: SubNavConfig;
   children: React.ReactNode;
 }
 
@@ -19,6 +29,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   rightActions,
   onPlanWeek,
   onReviewEscalations,
+  subNav,
   children,
 }) => {
   return (
@@ -31,9 +42,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           onPlanWeek={onPlanWeek}
           onReviewEscalations={onReviewEscalations}
         />
-        <main className="content-container">{children}</main>
+        <main className="content-container">
+          {subNav && <SubTabNav {...subNav} />}
+          {children}
+        </main>
       </div>
     </div>
   );
 };
-

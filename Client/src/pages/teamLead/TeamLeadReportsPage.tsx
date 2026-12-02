@@ -16,6 +16,7 @@ import {
   SearchIcon,
   PdfIcon,
   PptxIcon,
+  PrinterIcon,
 } from '../../components/icons/Icons';
 import { exportToPdf, exportToPptx } from '../../utils/exportUtils';
 import { pickFocusSchedule } from '../../components/dashboards/dashboardUtils';
@@ -341,7 +342,8 @@ export const TeamLeadReportsPage: React.FC = () => {
           </Button>
 
           <Button variant="outline" size="sm" onClick={() => window.print()} title="Print report">
-            <span>🖨️ Print</span>
+            <PrinterIcon size={14} />
+            <span>Print</span>
           </Button>
 
           <Button variant="primary" size="sm" onClick={fetchInitialData} disabled={isRefreshing}>

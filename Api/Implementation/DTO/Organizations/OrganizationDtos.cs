@@ -14,6 +14,7 @@ public class OrganizationSummaryDto
     public string? Phone { get; set; }
     public string? Address { get; set; }
     public int ProjectCount { get; set; }
+    public List<Guid> ProjectIds { get; set; } = new();
     public List<Guid> ServiceCatalogItemIds { get; set; } = new();
     public List<string> ServiceNames { get; set; } = new();
     public Guid? CurrentContractId { get; set; }
@@ -72,6 +73,8 @@ public class CreateOrganizationDto
     [MaxLength(250)]
     public string? Address { get; set; }
 
+    public List<Guid> ProjectIds { get; set; } = new();
+    public List<string> NewProjectNames { get; set; } = new();
     public List<Guid> ServiceCatalogItemIds { get; set; } = new();
 }
 
@@ -94,6 +97,8 @@ public class UpdateOrganizationDto
     [MaxLength(250)]
     public string? Address { get; set; }
 
+    public List<Guid>? ProjectIds { get; set; }
+    public List<string>? NewProjectNames { get; set; }
     public List<Guid>? ServiceCatalogItemIds { get; set; }
 }
 

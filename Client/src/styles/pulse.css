@@ -6,16 +6,16 @@
 
 .pulse-dashboard {
   --pl-accent: #4f46e5;
-  --pl-accent-2: #06b6d4;
+  --pl-accent-2: #f4674e;
   --pl-accent-soft: rgba(79, 70, 229, 0.1);
-  --pl-gap: 14px;
+  --pl-gap: 16px;
   width: 100%;
 }
 
 .pl-role-admin {
-  --pl-accent: #7c3aed;
-  --pl-accent-2: #a855f7;
-  --pl-accent-soft: rgba(124, 58, 237, 0.1);
+  --pl-accent: #4f46e5;
+  --pl-accent-2: #f4674e;
+  --pl-accent-soft: rgba(79, 70, 229, 0.1);
 }
 
 .pl-role-teamlead {
@@ -25,21 +25,21 @@
 }
 
 .pl-role-agent {
-  --pl-accent: #0d9488;
-  --pl-accent-2: #22c55e;
-  --pl-accent-soft: rgba(13, 148, 136, 0.1);
+  --pl-accent: #4f46e5;
+  --pl-accent-2: #10b981;
+  --pl-accent-soft: rgba(79, 70, 229, 0.1);
 }
 
 .pl-role-director {
-  --pl-accent: #b45309;
-  --pl-accent-2: #f59e0b;
-  --pl-accent-soft: rgba(180, 83, 9, 0.1);
+  --pl-accent: #4338ca;
+  --pl-accent-2: #f4674e;
+  --pl-accent-soft: rgba(67, 56, 202, 0.1);
 }
 
 [data-theme='dark'] .pl-role-admin {
-  --pl-accent: #a78bfa;
-  --pl-accent-2: #c084fc;
-  --pl-accent-soft: rgba(167, 139, 250, 0.16);
+  --pl-accent: #818cf8;
+  --pl-accent-2: #ff8a73;
+  --pl-accent-soft: rgba(129, 140, 248, 0.16);
 }
 
 [data-theme='dark'] .pl-role-teamlead {
@@ -49,15 +49,15 @@
 }
 
 [data-theme='dark'] .pl-role-agent {
-  --pl-accent: #2dd4bf;
-  --pl-accent-2: #4ade80;
-  --pl-accent-soft: rgba(45, 212, 191, 0.16);
+  --pl-accent: #818cf8;
+  --pl-accent-2: #34d399;
+  --pl-accent-soft: rgba(129, 140, 248, 0.16);
 }
 
 [data-theme='dark'] .pl-role-director {
-  --pl-accent: #fbbf24;
-  --pl-accent-2: #f59e0b;
-  --pl-accent-soft: rgba(251, 191, 36, 0.16);
+  --pl-accent: #a5b4fc;
+  --pl-accent-2: #ff8a73;
+  --pl-accent-soft: rgba(129, 140, 248, 0.16);
 }
 
 /* Context line */

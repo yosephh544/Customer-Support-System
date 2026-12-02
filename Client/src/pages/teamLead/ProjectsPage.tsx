@@ -38,7 +38,6 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
   // --- Create Project Modal States ---
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [name, setName] = useState('');
-  const [orgId, setOrgId] = useState('');
   const [description, setDescription] = useState('');
   // Project primary & optional secondary contact
   const [contactPersonName, setContactPersonName] = useState('');
@@ -132,7 +131,6 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
 
   const handleOpenCreateModal = () => {
     setName('');
-    setOrgId(organizations[0]?.id || '');
     setDescription('');
     setContactPersonName('');
     setContactPersonPhone('');
@@ -150,8 +148,8 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
     setContactPhoneError(null);
     setSecondaryContactPhoneError(null);
 
-    if (!name.trim() || !orgId) {
-      setFormError({ message: 'Project name and client organization are required.' });
+    if (!name.trim()) {
+      setFormError({ message: 'Project name is required.' });
       return;
     }
 
@@ -178,7 +176,6 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
     try {
       await projectsApi.createProject({
         name: name.trim(),
-        organizationId: orgId,
         description: description.trim() || undefined,
         contactPersonName: contactPersonName.trim() || undefined,
         contactPersonPhone: contactPersonPhone.trim() || undefined,
@@ -437,10 +434,26 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
     },
     {
       key: 'organization',
-      header: 'ORGANIZATION',
-      render: (p) => (
-        <span className="font-medium text-sm text-dark">{p.organizationName}</span>
-      ),
+      header: 'ORGANIZATIONS',
+      render: (p) => {
+        const names = p.organizationNames?.length
+          ? p.organizationNames
+          : p.organizationName
+            ? [p.organizationName]
+            : [];
+        if (names.length === 0) {
+          return <span className="text-xs italic text-muted">Not linked yet</span>;
+        }
+        return (
+          <div className="flex flex-wrap gap-1">
+            {names.map((orgName) => (
+              <span key={orgName} className="badge badge-neutral text-[11px] py-0 px-1.5">
+                {orgName}
+              </span>
+            ))}
+          </div>
+        );
+      },
     },
     {
       key: 'contact',
@@ -629,8 +642,8 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
       <Modal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
-        title="Create Customer Project"
-        description="Define project scope, organization, and primary contact information."
+        title="Create Project"
+        description="Register a reusable project. Link it to one or more organizations when you register them."
         maxWidth="md"
       >
         {formError && (
@@ -644,19 +657,6 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
 
         <form onSubmit={handleCreateProject}>
           <div className="user-form-grid">
-            <div>
-              <Select
-                label="Client Organization"
-                required
-                value={orgId}
-                onChange={(e) => setOrgId(e.target.value)}
-                options={[
-                  { value: '', label: 'Select client organization...' },
-                  ...organizations.map((o) => ({ value: o.id, label: o.name })),
-                ]}
-              />
-            </div>
-
             <div>
               <Input
                 label="Project Name"

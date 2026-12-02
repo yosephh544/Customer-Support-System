@@ -8,6 +8,7 @@ import { Pagination } from '../../components/common/Pagination';
 import { ConvertLeadModal } from '../../components/commercial/ConvertLeadModal';
 import { CreateLeadModal } from '../../components/commercial/CreateLeadModal';
 import { CreateCampaignModal } from '../../components/commercial/CreateCampaignModal';
+import { BuildingIcon, MessageSquareIcon } from '../../components/icons/Icons';
 import { useAuth } from '../../context/AuthContext';
 import type {
   Campaign,
@@ -238,10 +239,10 @@ export const CommercialPipelinePage: React.FC = () => {
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: 'var(--text-color, #111827)' }}>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: 'var(--text-dark)' }}>
             Commercial Acquisition & Marketing Suite
           </h1>
-          <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: '#6b7280' }}>
+          <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
             Marketing campaigns, ETB opportunity pipeline, and 1-Click Client Onboarding.
           </p>
         </div>
@@ -263,7 +264,7 @@ export const CommercialPipelinePage: React.FC = () => {
       {error && <Alert variant="danger" message={error} />}
 
       {/* Primary Navigation Tabs */}
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #e5e7eb', paddingBottom: '2px' }}>
+      <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border)', paddingBottom: '2px' }}>
         <button
           type="button"
           onClick={() => setActiveTab('pipeline')}
@@ -271,8 +272,8 @@ export const CommercialPipelinePage: React.FC = () => {
             padding: '8px 16px',
             fontSize: '0.88rem',
             fontWeight: 600,
-            borderBottom: activeTab === 'pipeline' ? '2px solid #2563eb' : '2px solid transparent',
-            color: activeTab === 'pipeline' ? '#2563eb' : '#6b7280',
+            borderBottom: activeTab === 'pipeline' ? '2px solid var(--primary)' : '2px solid transparent',
+            color: activeTab === 'pipeline' ? 'var(--primary)' : 'var(--text-muted)',
             background: 'none',
             border: 'none',
             cursor: 'pointer',
@@ -287,8 +288,8 @@ export const CommercialPipelinePage: React.FC = () => {
             padding: '8px 16px',
             fontSize: '0.88rem',
             fontWeight: 600,
-            borderBottom: activeTab === 'campaigns' ? '2px solid #2563eb' : '2px solid transparent',
-            color: activeTab === 'campaigns' ? '#2563eb' : '#6b7280',
+            borderBottom: activeTab === 'campaigns' ? '2px solid var(--primary)' : '2px solid transparent',
+            color: activeTab === 'campaigns' ? 'var(--primary)' : 'var(--text-muted)',
             background: 'none',
             border: 'none',
             cursor: 'pointer',
@@ -303,8 +304,8 @@ export const CommercialPipelinePage: React.FC = () => {
             padding: '8px 16px',
             fontSize: '0.88rem',
             fontWeight: 600,
-            borderBottom: activeTab === 'gateway' ? '2px solid #2563eb' : '2px solid transparent',
-            color: activeTab === 'gateway' ? '#2563eb' : '#6b7280',
+            borderBottom: activeTab === 'gateway' ? '2px solid var(--primary)' : '2px solid transparent',
+            color: activeTab === 'gateway' ? 'var(--primary)' : 'var(--text-muted)',
             background: 'none',
             border: 'none',
             cursor: 'pointer',
@@ -325,36 +326,36 @@ export const CommercialPipelinePage: React.FC = () => {
               gap: '14px',
             }}
           >
-            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e5e7eb', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Active Opportunities</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#111827', marginTop: '4px' }}>
+            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Opportunities</div>
+              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--text-dark)', marginTop: '4px' }}>
                 {pipelineSummary?.totalLeads ?? '—'}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '4px' }}>Prospective client organizations</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>Prospective client organizations</div>
             </div>
 
-            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e5e7eb', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#2563eb', textTransform: 'uppercase' }}>Pipeline Value</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#2563eb', marginTop: '4px' }}>
+            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--primary)', textTransform: 'uppercase' }}>Pipeline Value</div>
+              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--primary)', marginTop: '4px' }}>
                 {pipelineSummary ? `${pipelineSummary.totalPipelineValueETB.toLocaleString()} ETB` : '—'}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '4px' }}>Total unclosed deal pipeline</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>Total unclosed deal pipeline</div>
             </div>
 
-            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e5e7eb', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#10b981', textTransform: 'uppercase' }}>Won Revenue</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#10b981', marginTop: '4px' }}>
+            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--status-green)', textTransform: 'uppercase' }}>Won Revenue</div>
+              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--status-green)', marginTop: '4px' }}>
                 {pipelineSummary ? `${pipelineSummary.wonRevenueETB.toLocaleString()} ETB` : '—'}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '4px' }}>Converted customer contracts</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>Converted customer contracts</div>
             </div>
 
-            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e5e7eb', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#8b5cf6', textTransform: 'uppercase' }}>Conversion Win Rate</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#8b5cf6', marginTop: '4px' }}>
+            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--status-purple)', textTransform: 'uppercase' }}>Conversion Win Rate</div>
+              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--status-purple)', marginTop: '4px' }}>
                 {pipelineSummary ? `${pipelineSummary.winRatePercentage}%` : '—'}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '4px' }}>Deals won vs closed</div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>Deals won vs closed</div>
             </div>
           </div>
 
@@ -365,10 +366,10 @@ export const CommercialPipelinePage: React.FC = () => {
               flexWrap: 'wrap',
               gap: '10px',
               alignItems: 'center',
-              backgroundColor: '#ffffff',
+              backgroundColor: 'var(--bg-surface)',
               padding: '14px 16px',
               borderRadius: '10px',
-              border: '1px solid #e5e7eb',
+              border: '1px solid var(--border)',
             }}
           >
             <input
@@ -421,16 +422,16 @@ export const CommercialPipelinePage: React.FC = () => {
           </div>
 
           {/* Leads Data Table */}
-          <div style={{ backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e5e7eb', overflow: 'hidden' }}>
+          <div style={{ backgroundColor: 'var(--bg-surface)', borderRadius: '10px', border: '1px solid var(--border)', overflow: 'hidden' }}>
             {isLoadingLeads ? (
               <div style={{ textAlign: 'center', padding: '60px 0' }}>
                 <div className="spinner spinner-lg" />
                 <p className="text-muted text-sm mt-3">Loading commercial opportunities...</p>
               </div>
             ) : leads.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '60px 20px', color: '#9ca3af' }}>
-                <div style={{ fontSize: '2rem', marginBottom: '8px' }}>💼</div>
-                <div style={{ fontWeight: 600, fontSize: '1rem', color: '#374151' }}>No commercial opportunities found</div>
+              <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-light)' }}>
+                <div style={{ marginBottom: '8px', color: 'var(--text-muted)' }}><BuildingIcon size={30} aria-hidden="true" /></div>
+                <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-secondary)' }}>No commercial opportunities found</div>
                 <p style={{ fontSize: '0.85rem', margin: '4px 0 16px 0' }}>Log a new deal or adjust your filter query.</p>
                 <Button variant="primary" size="sm" onClick={() => setIsCreateLeadOpen(true)}>
                   + Log Opportunity
@@ -440,7 +441,7 @@ export const CommercialPipelinePage: React.FC = () => {
               <div style={{ overflowX: 'auto' }}>
                 <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
                   <thead>
-                    <tr style={{ backgroundColor: '#f9fafb', borderBottom: '1px solid #e5e7eb', textAlign: 'left', color: '#6b7280' }}>
+                    <tr style={{ backgroundColor: 'var(--bg-secondary-surface)', borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--text-muted)' }}>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>PROSPECT & CONTACT</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>SOURCE / CAMPAIGN</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>ESTIMATED VALUE</th>
@@ -452,12 +453,12 @@ export const CommercialPipelinePage: React.FC = () => {
                   </thead>
                   <tbody>
                     {leads.map((l) => (
-                      <tr key={l.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <tr key={l.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
                         <td style={{ padding: '12px 16px' }}>
-                          <div style={{ fontWeight: 700, color: '#111827', fontSize: '0.88rem' }}>
+                          <div style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '0.88rem' }}>
                             {l.organizationName}
                           </div>
-                          <div style={{ color: '#4b5563', marginTop: '2px' }}>
+                          <div style={{ color: 'var(--text-muted)', marginTop: '2px' }}>
                             {l.fullName} · {l.phoneNumber}
                           </div>
                           <div className="text-xs text-muted">{l.email} · {l.region}</div>
@@ -473,7 +474,7 @@ export const CommercialPipelinePage: React.FC = () => {
                         </td>
 
                         <td style={{ padding: '12px 16px' }}>
-                          <span style={{ fontWeight: 700, color: '#059669', fontSize: '0.9rem' }}>
+                          <span style={{ fontWeight: 700, color: 'var(--status-green)', fontSize: '0.9rem' }}>
                             {l.estimatedValueETB > 0 ? `${l.estimatedValueETB.toLocaleString()} ETB` : 'Quote Pending'}
                           </span>
                         </td>
@@ -481,14 +482,14 @@ export const CommercialPipelinePage: React.FC = () => {
                         <td style={{ padding: '12px 16px' }}>
                           {getStageBadge(l.stage)}
                           {l.convertedOrganizationId && (
-                            <div style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 600, marginTop: '4px' }}>
-                              ✓ Active Customer Account
+                            <div style={{ fontSize: '0.72rem', color: 'var(--status-green)', fontWeight: 600, marginTop: '4px' }}>
+                              Active customer account
                             </div>
                           )}
                         </td>
 
                         <td style={{ padding: '12px 16px', maxWidth: '200px' }}>
-                          <div style={{ fontSize: '0.78rem', color: '#4b5563' }}>
+                          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                             {l.interestedModules || 'General Enterprise Inquiry'}
                           </div>
                           {l.notes && (
@@ -500,11 +501,11 @@ export const CommercialPipelinePage: React.FC = () => {
 
                         <td style={{ padding: '12px 16px', minWidth: '170px' }}>
                           {l.assignedSalesUserName ? (
-                            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#111827', marginBottom: canAssignLeads ? '4px' : 0 }}>
+                            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-dark)', marginBottom: canAssignLeads ? '4px' : 0 }}>
                               {l.assignedSalesUserName}
                             </div>
                           ) : (
-                            <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: canAssignLeads ? '4px' : 0 }}>Unassigned</div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginBottom: canAssignLeads ? '4px' : 0 }}>Unassigned</div>
                           )}
                           {canAssignLeads && (
                             <select
@@ -549,10 +550,10 @@ export const CommercialPipelinePage: React.FC = () => {
                                 size="sm"
                                 onClick={() => handleOpenConvert(l)}
                               >
-                                ⚡ Convert to Client
+                                Convert to client
                               </Button>
                             ) : (
-                              <Badge variant="success" size="sm">✓ Converted</Badge>
+                              <Badge variant="success" size="sm" dot>Converted</Badge>
                             )}
                           </div>
                         </td>
@@ -564,7 +565,7 @@ export const CommercialPipelinePage: React.FC = () => {
             )}
 
             {totalLeadsCount > pageSize && (
-              <div style={{ padding: '12px 16px', borderTop: '1px solid #e5e7eb' }}>
+              <div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)' }}>
                 <Pagination
                   currentPage={page}
                   totalCount={totalLeadsCount}
@@ -581,37 +582,37 @@ export const CommercialPipelinePage: React.FC = () => {
       {activeTab === 'campaigns' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e5e7eb', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Active Campaigns</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#111827', marginTop: '4px' }}>
+            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Campaigns</div>
+              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--text-dark)', marginTop: '4px' }}>
                 {campaigns.length}
               </div>
             </div>
 
-            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e5e7eb', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#2563eb', textTransform: 'uppercase' }}>Total Budget Allocated</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#2563eb', marginTop: '4px' }}>
+            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--primary)', textTransform: 'uppercase' }}>Total Budget Allocated</div>
+              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--primary)', marginTop: '4px' }}>
                 {campaigns.reduce((acc, c) => acc + c.budgetETB, 0).toLocaleString()} ETB
               </div>
             </div>
 
-            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e5e7eb', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#10b981', textTransform: 'uppercase' }}>Won Revenue Attributed</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#10b981', marginTop: '4px' }}>
+            <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--status-green)', textTransform: 'uppercase' }}>Won Revenue Attributed</div>
+              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--status-green)', marginTop: '4px' }}>
                 {campaigns.reduce((acc, c) => acc + c.wonRevenueETB, 0).toLocaleString()} ETB
               </div>
             </div>
           </div>
 
-          <div style={{ backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e5e7eb', overflow: 'hidden' }}>
+          <div style={{ backgroundColor: 'var(--bg-surface)', borderRadius: '10px', border: '1px solid var(--border)', overflow: 'hidden' }}>
             {isLoadingCampaigns ? (
               <div style={{ textAlign: 'center', padding: '60px 0' }}>
                 <div className="spinner spinner-lg" />
               </div>
             ) : campaigns.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '60px 20px', color: '#9ca3af' }}>
-                <div style={{ fontSize: '2rem', marginBottom: '8px' }}>📢</div>
-                <div style={{ fontWeight: 600, fontSize: '1rem', color: '#374151' }}>No marketing campaigns active</div>
+              <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-light)' }}>
+                <div style={{ marginBottom: '8px', color: 'var(--text-muted)' }}><MessageSquareIcon size={30} aria-hidden="true" /></div>
+                <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-secondary)' }}>No marketing campaigns active</div>
                 <p style={{ fontSize: '0.85rem', margin: '4px 0 16px 0' }}>Create your first targeted Ethiopian marketing campaign.</p>
                 <Button variant="primary" size="sm" onClick={() => setIsCreateCampaignOpen(true)}>
                   + Launch Campaign
@@ -621,7 +622,7 @@ export const CommercialPipelinePage: React.FC = () => {
               <div style={{ overflowX: 'auto' }}>
                 <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
                   <thead>
-                    <tr style={{ backgroundColor: '#f9fafb', borderBottom: '1px solid #e5e7eb', textAlign: 'left', color: '#6b7280' }}>
+                    <tr style={{ backgroundColor: 'var(--bg-secondary-surface)', borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--text-muted)' }}>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>CAMPAIGN TITLE</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>CHANNEL & REGION</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>TIMELINE</th>
@@ -633,9 +634,9 @@ export const CommercialPipelinePage: React.FC = () => {
                   </thead>
                   <tbody>
                     {campaigns.map((c) => (
-                      <tr key={c.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <tr key={c.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
                         <td style={{ padding: '12px 16px' }}>
-                          <div style={{ fontWeight: 700, color: '#111827' }}>{c.title}</div>
+                          <div style={{ fontWeight: 700, color: 'var(--text-dark)' }}>{c.title}</div>
                           {c.description && <div className="text-xs text-muted">{c.description}</div>}
                         </td>
                         <td style={{ padding: '12px 16px' }}>
@@ -653,11 +654,11 @@ export const CommercialPipelinePage: React.FC = () => {
                           <div className="text-xs text-muted">Spend: {c.actualSpendETB.toLocaleString()} ETB</div>
                         </td>
                         <td style={{ padding: '12px 16px' }}>
-                          <span style={{ fontWeight: 700, color: '#2563eb' }}>{c.leadCount} leads</span>
+                          <span style={{ fontWeight: 700, color: 'var(--primary)' }}>{c.leadCount} leads</span>
                           <div className="text-xs text-muted">{c.wonLeadCount} won deals</div>
                         </td>
                         <td style={{ padding: '12px 16px' }}>
-                          <span style={{ fontWeight: 700, color: '#059669' }}>{c.wonRevenueETB.toLocaleString()} ETB</span>
+                          <span style={{ fontWeight: 700, color: 'var(--status-green)' }}>{c.wonRevenueETB.toLocaleString()} ETB</span>
                           {c.roiPercentage > 0 && (
                             <div className="text-xs text-success" style={{ fontWeight: 600 }}>
                               +{c.roiPercentage}% ROI
@@ -682,11 +683,11 @@ export const CommercialPipelinePage: React.FC = () => {
       {/* TAB 3: PUBLIC GATEWAY HARNESS */}
       {activeTab === 'gateway' && (
         <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '20px' }}>
-          <div style={{ backgroundColor: '#ffffff', padding: '20px', borderRadius: '10px', border: '1px solid #e5e7eb' }}>
+          <div style={{ backgroundColor: 'var(--bg-surface)', padding: '20px', borderRadius: '10px', border: '1px solid var(--border)' }}>
             <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '6px' }}>
               Public Web Form Simulator (Unauthenticated /api/public/leads)
             </h3>
-            <p style={{ fontSize: '0.8rem', color: '#6b7280', marginBottom: '16px' }}>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '16px' }}>
               This form tests the public gateway endpoint used on the public website and landing pages for quote and demo bookings.
             </p>
 
@@ -791,16 +792,16 @@ export const CommercialPipelinePage: React.FC = () => {
 
           <div
             style={{
-              backgroundColor: '#f9fafb',
+              backgroundColor: 'var(--bg-secondary-surface)',
               padding: '20px',
               borderRadius: '10px',
-              border: '1px solid #e5e7eb',
+              border: '1px solid var(--border)',
               fontSize: '0.82rem',
               lineHeight: '1.6',
             }}
           >
             <h4 style={{ fontWeight: 700, marginBottom: '8px' }}>Security & Tenant Safety Architecture</h4>
-            <ul style={{ paddingLeft: '18px', color: '#4b5563', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <ul style={{ paddingLeft: '18px', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <li>
                 <strong>Public Endpoint Isolation:</strong> <code>/api/public/leads</code> does not expose internal system IDs, tenant metadata, or staff directories.
               </li>

@@ -60,10 +60,10 @@ export const AgentPulseDashboard: React.FC<AgentPulseDashboardProps> = ({
         day.planned === 0
           ? 'var(--border-strong)'
           : day.completed / day.planned >= 0.9
-          ? '#10B981'
+          ? 'var(--status-green)'
           : day.completed / day.planned >= 0.7
-          ? '#F59E0B'
-          : '#EF4444',
+          ? 'var(--status-amber)'
+          : 'var(--status-red)',
       highlight: index === todayIndex,
     }));
 
@@ -195,8 +195,8 @@ export const AgentPulseDashboard: React.FC<AgentPulseDashboardProps> = ({
         >
           <GaugeChart
             value={metrics.todayRate}
-            color="#0D9488"
-            colorEnd="#22C55E"
+            color="var(--accent)"
+            colorEnd="var(--status-green)"
             label="Complete"
             caption={metrics.todayPlanned > 0 ? 'Today’s execution' : 'No calls today'}
           />

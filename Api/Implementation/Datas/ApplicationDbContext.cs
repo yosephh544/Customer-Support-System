@@ -40,6 +40,7 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
     public DbSet<ServiceCatalogItem> ServiceCatalogItems => Set<ServiceCatalogItem>();
     public DbSet<OrganizationServiceSubscription> OrganizationServiceSubscriptions => Set<OrganizationServiceSubscription>();
     public DbSet<OrganizationContract> OrganizationContracts => Set<OrganizationContract>();
+    public DbSet<OrganizationProject> OrganizationProjects => Set<OrganizationProject>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -139,14 +140,26 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
             entity.Property(p => p.ContactPersonPhone).HasMaxLength(30);
             entity.Property(p => p.SecondaryContactPersonName).HasMaxLength(120);
             entity.Property(p => p.SecondaryContactPersonPhone).HasMaxLength(30);
-
-            entity.HasOne(p => p.Organization)
-                  .WithMany(o => o.Projects)
-                  .HasForeignKey(p => p.OrganizationId)
-                  .OnDelete(DeleteBehavior.Restrict);
-
-            entity.HasIndex(p => p.OrganizationId);
         });
+
+        // 2b. OrganizationProjects (shared projects across organizations)
+        builder.Entity<Organization>()
+            .HasMany(o => o.Projects)
+            .WithMany(p => p.Organizations)
+            .UsingEntity<OrganizationProject>(
+                link => link.HasOne(l => l.Project)
+                    .WithMany()
+                    .HasForeignKey(l => l.ProjectId)
+                    .OnDelete(DeleteBehavior.Cascade),
+                link => link.HasOne(l => l.Organization)
+                    .WithMany()
+                    .HasForeignKey(l => l.OrganizationId)
+                    .OnDelete(DeleteBehavior.Cascade),
+                link =>
+                {
+                    link.HasKey(l => new { l.OrganizationId, l.ProjectId });
+                    link.HasIndex(l => l.ProjectId);
+                });
 
         // 3. ProjectModules
         builder.Entity<ProjectModule>(entity =>

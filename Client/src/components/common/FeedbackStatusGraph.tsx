@@ -143,7 +143,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
                     cy="70"
                     r={donutRadius}
                     fill="transparent"
-                    stroke="var(--border-light, #e2e8f0)"
+                    stroke="var(--border-light)"
                     strokeWidth="12"
                   />
 
@@ -154,7 +154,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
                       cy="70"
                       r={donutRadius}
                       fill="transparent"
-                      stroke="#10B981"
+                      stroke="var(--status-green)"
                       strokeWidth="12"
                       strokeDasharray={`${strokeResolved} ${circumference}`}
                       strokeDashoffset={offsetResolved}
@@ -169,7 +169,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
                       cy="70"
                       r={donutRadius}
                       fill="transparent"
-                      stroke="#06B6D4"
+                      stroke="var(--accent)"
                       strokeWidth="12"
                       strokeDasharray={`${strokeInProgress} ${circumference}`}
                       strokeDashoffset={offsetInProgress}
@@ -184,7 +184,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
                       cy="70"
                       r={donutRadius}
                       fill="transparent"
-                      stroke="#F59E0B"
+                      stroke="var(--status-amber)"
                       strokeWidth="12"
                       strokeDasharray={`${strokeOpen} ${circumference}`}
                       strokeDashoffset={offsetOpen}
@@ -199,7 +199,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
                       cy="70"
                       r={donutRadius}
                       fill="transparent"
-                      stroke="#64748B"
+                      stroke="var(--text-muted)"
                       strokeWidth="12"
                       strokeDasharray={`${strokeClosed} ${circumference}`}
                       strokeDashoffset={offsetClosed}
@@ -219,10 +219,10 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
                   textAlign: 'center',
                 }}
               >
-                <div style={{ fontSize: 20, fontWeight: 800, color: '#10B981', lineHeight: 1 }}>
+                <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--status-green)', lineHeight: 1 }}>
                   {statusCounts.resolvedRate}%
                 </div>
-                <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted, #64748b)', marginTop: 2 }}>
+                <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', marginTop: 2 }}>
                   Resolved
                 </div>
               </div>
@@ -233,7 +233,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
           <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-light">
             <div className="flex items-center justify-between p-1.5 rounded bg-card border">
               <div className="flex items-center gap-1.5">
-                <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#10B981' }} />
+                <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--status-green)' }} />
                 <span className="text-muted font-medium">Resolved</span>
               </div>
               <span className="font-bold text-dark">{statusCounts.resolved}</span>
@@ -241,7 +241,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
 
             <div className="flex items-center justify-between p-1.5 rounded bg-card border">
               <div className="flex items-center gap-1.5">
-                <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#06B6D4' }} />
+                <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--accent)' }} />
                 <span className="text-muted font-medium">In Progress</span>
               </div>
               <span className="font-bold text-dark">{statusCounts.inProgress}</span>
@@ -249,7 +249,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
 
             <div className="flex items-center justify-between p-1.5 rounded bg-card border">
               <div className="flex items-center gap-1.5">
-                <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#F59E0B' }} />
+                <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--status-amber)' }} />
                 <span className="text-muted font-medium">Open</span>
               </div>
               <span className="font-bold text-dark">{statusCounts.open}</span>
@@ -257,7 +257,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
 
             <div className="flex items-center justify-between p-1.5 rounded bg-card border">
               <div className="flex items-center gap-1.5">
-                <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#64748B' }} />
+                <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--text-muted)' }} />
                 <span className="text-muted font-medium">Closed</span>
               </div>
               <span className="font-bold text-dark">{statusCounts.closed}</span>
@@ -299,7 +299,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
                     className="h-full rounded-full transition-all"
                     style={{
                       width: `${ratings.p5}%`,
-                      background: 'linear-gradient(90deg, #10B981, #059669)',
+                      background: 'linear-gradient(90deg, var(--status-green), var(--status-green))',
                     }}
                   />
                 </div>
@@ -322,7 +322,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
                     className="h-full rounded-full transition-all"
                     style={{
                       width: `${ratings.p4}%`,
-                      background: 'linear-gradient(90deg, #06B6D4, #0891B2)',
+                      background: 'linear-gradient(90deg, var(--accent), var(--accent-hover))',
                     }}
                   />
                 </div>
@@ -345,7 +345,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
                     className="h-full rounded-full transition-all"
                     style={{
                       width: `${ratings.p3}%`,
-                      background: 'linear-gradient(90deg, #F59E0B, #D97706)',
+                      background: 'linear-gradient(90deg, var(--status-amber), var(--status-amber))',
                     }}
                   />
                 </div>
@@ -368,7 +368,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
                     className="h-full rounded-full transition-all"
                     style={{
                       width: `${ratings.p1_2}%`,
-                      background: 'linear-gradient(90deg, #EF4444, #DC2626)',
+                      background: 'linear-gradient(90deg, var(--status-red), var(--status-red))',
                     }}
                   />
                 </div>
@@ -379,7 +379,7 @@ export const FeedbackStatusGraph: React.FC<FeedbackStatusGraphProps> = ({
           {/* Quality Sentiment Callout */}
           <div className="mt-3 p-2.5 rounded-lg bg-card border flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
-              <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#10B981' }} />
+              <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--status-green)' }} />
               <span className="text-muted font-medium">Customer Sentiment Index</span>
             </div>
             <span className="font-bold text-success">{ratings.positiveRate}% Positive Sentiment</span>

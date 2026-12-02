@@ -9,7 +9,7 @@ import { usersApi } from '../../api/usersApi';
 import { feedbacksApi } from '../../api/feedbacksApi';
 import { ticketsApi } from '../../api/ticketsApi';
 import type { AgentPerformanceData } from '../../components/common/AgentPerformanceGraph';
-import { PdfIcon } from '../../components/icons/Icons';
+import { CalendarIcon, PdfIcon } from '../../components/icons/Icons';
 import { exportToPdf } from '../../utils/exportUtils';
 import {
   UserRole,
@@ -218,7 +218,7 @@ export const TeamOperationsPage: React.FC<TeamOperationsPageProps> = ({
           </Button>
 
           <div className="pill-date-button">
-            <span>📅</span>
+            <CalendarIcon size={14} aria-hidden="true" />
             <span>{currentSchedule ? `Week ${currentSchedule.weekNumber}, ${currentSchedule.year}` : 'Current Week'}</span>
           </div>
         </div>

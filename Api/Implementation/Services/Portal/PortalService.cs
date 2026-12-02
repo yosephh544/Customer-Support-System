@@ -112,7 +112,7 @@ public class PortalService : IPortalService
 
     public async Task<TicketDto> SubmitClientTicketAsync(Guid organizationId, string userId, CreatePortalTicketDto request)
     {
-        var project = await _context.Projects.FirstOrDefaultAsync(p => p.Id == request.ProjectId && p.OrganizationId == organizationId);
+        var project = await _context.Projects.FirstOrDefaultAsync(p => p.Id == request.ProjectId && p.Organizations.Any(o => o.Id == organizationId));
         if (project == null)
             throw new BadRequestException("Selected project does not belong to your organization.");
 
@@ -197,7 +197,7 @@ public class PortalService : IPortalService
     {
         await EnsureOrganizationSupportIsActiveAsync(organizationId);
 
-        var project = await _context.Projects.FirstOrDefaultAsync(p => p.Id == request.ProjectId && p.OrganizationId == organizationId);
+        var project = await _context.Projects.FirstOrDefaultAsync(p => p.Id == request.ProjectId && p.Organizations.Any(o => o.Id == organizationId));
         if (project == null)
             throw new BadRequestException("Selected project does not belong to your organization.");
 

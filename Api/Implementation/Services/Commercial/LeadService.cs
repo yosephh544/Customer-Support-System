@@ -259,7 +259,6 @@ public class LeadService : ILeadService
         // 3. Create Active Project
         var project = new Project
         {
-            OrganizationId = organization.Id,
             Name = $"{lead.OrganizationName} - Enterprise Suite",
             Description = $"Provisioned from commercial acquisition. Interested Scope: {lead.InterestedModules ?? "Full Suite"}",
             Status = ProjectStatus.Active,
@@ -270,6 +269,12 @@ public class LeadService : ILeadService
             CreatedAt = DateTime.UtcNow
         };
         _context.Projects.Add(project);
+        _context.OrganizationProjects.Add(new OrganizationProject
+        {
+            OrganizationId = organization.Id,
+            ProjectId = project.Id,
+            AddedAt = DateTime.UtcNow
+        });
 
         // Link contact person's primary project
         contactPerson.ProjectId = project.Id;

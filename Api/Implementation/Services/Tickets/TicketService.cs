@@ -143,10 +143,12 @@ public class TicketService : ITicketService
         if (project == null)
             throw new NotFoundException("Referenced project not found.");
 
-        if (project.OrganizationId != request.OrganizationId)
+        var projectBelongsToOrganization = await _context.OrganizationProjects
+            .AnyAsync(link => link.ProjectId == project.Id && link.OrganizationId == request.OrganizationId);
+        if (!projectBelongsToOrganization)
             throw new BadRequestException("Project does not belong to the specified organization.");
 
-        await EnsureOrganizationSupportIsActiveAsync(project.OrganizationId);
+        await EnsureOrganizationSupportIsActiveAsync(request.OrganizationId);
 
         var nowUtc = DateTime.UtcNow;
 
@@ -350,7 +352,7 @@ public class TicketService : ITicketService
         if (projId == Guid.Empty)
         {
             // Attempt to find any active project for this organization
-            var anyProject = await _context.Projects.FirstOrDefaultAsync(p => p.OrganizationId == orgId);
+            var anyProject = await _context.Projects.FirstOrDefaultAsync(p => p.Organizations.Any(o => o.Id == orgId));
             if (anyProject == null)
                 throw new BadRequestException("Customer organization has no active project to associate with the ticket.");
             projId = anyProject.Id;

@@ -17,6 +17,7 @@ import {
   ClockIcon,
   PdfIcon,
   PptxIcon,
+  PrinterIcon,
   ProjectIcon,
   ModuleIcon,
   SearchIcon,
@@ -212,7 +213,7 @@ export const DirectorReportsPage: React.FC<DirectorReportsPageProps> = ({
   // Filtered projects for feedback dropdown
   const filteredProjectsForSelect = useMemo(() => {
     if (!filterOrgId) return projects;
-    return projects.filter((p) => p.organizationId === filterOrgId);
+    return projects.filter((p) => p.organizationIds?.includes(filterOrgId) || p.organizationId === filterOrgId);
   }, [projects, filterOrgId]);
 
   // Filtered feedbacks for Customer Feedback tab
@@ -599,7 +600,8 @@ export const DirectorReportsPage: React.FC<DirectorReportsPageProps> = ({
           </Button>
 
           <Button variant="outline" size="sm" onClick={() => window.print()} title="Print report">
-            <span>🖨️ Print</span>
+            <PrinterIcon size={14} />
+            <span>Print</span>
           </Button>
 
           <Button variant="primary" size="sm" onClick={loadReportData} disabled={isRefreshing}>
@@ -1023,7 +1025,7 @@ export const DirectorReportsPage: React.FC<DirectorReportsPageProps> = ({
                               <span
                                 key={star}
                                 style={{
-                                  color: star <= fb.rating ? '#F59E0B' : 'var(--border)',
+                                  color: star <= fb.rating ? 'var(--status-amber)' : 'var(--border)',
                                   fontSize: 12,
                                 }}
                               >
@@ -1158,7 +1160,7 @@ export const DirectorReportsPage: React.FC<DirectorReportsPageProps> = ({
                     </tr>
                   ) : (
                     filteredOrganizations.map((org) => {
-                      const orgProjects = projects.filter((p) => p.organizationId === org.id);
+                      const orgProjects = projects.filter((p) => p.organizationIds?.includes(org.id) || p.organizationId === org.id);
                       const orgModulesCount = orgProjects.reduce((acc, p) => acc + (p.moduleCount || 0), 0);
                       return (
                         <tr key={org.id}>
@@ -1528,7 +1530,7 @@ export const DirectorReportsPage: React.FC<DirectorReportsPageProps> = ({
                     <span
                       key={star}
                       style={{
-                        color: star <= selectedFeedbackForModal.rating ? '#F59E0B' : 'var(--border)',
+                        color: star <= selectedFeedbackForModal.rating ? 'var(--status-amber)' : 'var(--border)',
                         fontSize: 16,
                       }}
                     >

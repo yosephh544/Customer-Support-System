@@ -87,12 +87,12 @@ export const AdminPulseDashboard: React.FC<AdminPulseDashboardProps> = ({
 
     const months = buildMonthBuckets(users, organizations);
     const roleSegments = [
-      { label: 'Support agents', value: roleCounts[UserRole.SupportAgent], color: '#4F46E5' },
-      { label: 'Support heads', value: roleCounts[UserRole.SupportHead], color: '#06B6D4' },
-      { label: 'Marketing team', value: marketingTeamCount, color: '#EC4899' },
-      { label: 'Customers', value: roleCounts[UserRole.Customer], color: '#10B981' },
-      { label: 'Directors', value: roleCounts[UserRole.Director], color: '#8B5CF6' },
-      { label: 'Administrators', value: roleCounts[UserRole.Admin], color: '#F59E0B' },
+      { label: 'Support agents', value: roleCounts[UserRole.SupportAgent], color: 'var(--primary)' },
+      { label: 'Support heads', value: roleCounts[UserRole.SupportHead], color: 'var(--indigo-400)' },
+      { label: 'Marketing team', value: marketingTeamCount, color: 'var(--accent)' },
+      { label: 'Customers', value: roleCounts[UserRole.Customer], color: 'var(--status-green)' },
+      { label: 'Directors', value: roleCounts[UserRole.Director], color: 'var(--status-purple)' },
+      { label: 'Administrators', value: roleCounts[UserRole.Admin], color: 'var(--status-amber)' },
     ];
 
     const topOrganizations = [...organizations]

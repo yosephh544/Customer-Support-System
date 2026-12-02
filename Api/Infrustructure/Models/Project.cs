@@ -1,14 +1,10 @@
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 using Infrustructure.Enums;
 
 namespace Infrustructure.Models;
 
 public class Project : BaseEntity
 {
-    [Required]
-    public Guid OrganizationId { get; set; }
-
     [Required]
     [MaxLength(150)]
     public string Name { get; set; } = string.Empty;
@@ -36,9 +32,7 @@ public class Project : BaseEntity
     public string? SecondaryContactPersonPhone { get; set; }
 
     // Navigation Properties
-    [ForeignKey(nameof(OrganizationId))]
-    public Organization Organization { get; set; } = null!;
-
+    public ICollection<Organization> Organizations { get; set; } = new List<Organization>();
     public ICollection<ProjectModule> ProjectModules { get; set; } = new List<ProjectModule>();
     public ICollection<ContactPerson> ContactPersons { get; set; } = new List<ContactPerson>();
     public ICollection<SupportAssignment> SupportAssignments { get; set; } = new List<SupportAssignment>();

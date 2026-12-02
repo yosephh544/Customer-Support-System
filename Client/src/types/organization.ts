@@ -7,6 +7,7 @@ export interface Organization {
   phoneNumber?: string;
   address?: string;
   projectCount: number;
+  projectIds?: string[];
   serviceCatalogItemIds: string[];
   serviceNames: string[];
   currentContractId?: string;
@@ -48,8 +49,10 @@ export function isCompletedProject(status: any): boolean {
 
 export interface Project {
   id: string;
-  organizationId: string;
-  organizationName: string;
+  organizationId?: string;
+  organizationName?: string;
+  organizationIds?: string[];
+  organizationNames?: string[];
   name: string;
   code?: string;
   description?: string;

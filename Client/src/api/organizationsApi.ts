@@ -16,13 +16,17 @@ export interface UpdateOrganizationInput {
   phone?: string;
   address?: string;
   isActive: boolean;
+  projectIds?: string[];
+  newProjectNames?: string[];
   serviceCatalogItemIds?: string[];
 }
 
 export interface CreateOrganizationWithContractInput extends CreateOrganizationInput {
   contractStartDate: string;
   contractEndDate: string;
-  serviceCatalogItemIds: string[];
+  projectIds?: string[];
+  newProjectNames?: string[];
+  serviceCatalogItemIds?: string[];
   contractDocument: File;
 }
 
@@ -54,7 +58,9 @@ export const organizationsApi = {
     formData.append('IsActive', String(data.isActive ?? true));
     formData.append('ContractStartDate', data.contractStartDate);
     formData.append('ContractEndDate', data.contractEndDate);
-    data.serviceCatalogItemIds.forEach((id) => formData.append('ServiceCatalogItemIds', id));
+    (data.projectIds || []).forEach((id) => formData.append('ProjectIds', id));
+    (data.newProjectNames || []).forEach((name) => formData.append('NewProjectNames', name));
+    (data.serviceCatalogItemIds || []).forEach((id) => formData.append('ServiceCatalogItemIds', id));
     formData.append('ContractDocument', data.contractDocument);
     return api.postForm<Organization>('/organizations/with-contract', formData);
   },

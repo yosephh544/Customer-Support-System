@@ -7,6 +7,7 @@ import { Alert } from '../../components/common/Alert';
 import { Pagination } from '../../components/common/Pagination';
 import { TicketDetailsModal } from '../../components/tickets/TicketDetailsModal';
 import { CreateTicketModal } from '../../components/tickets/CreateTicketModal';
+import { AlertTriangleIcon, ClockIcon, InboxIcon } from '../../components/icons/Icons';
 import type {
   Ticket,
   TicketAnalytics,
@@ -146,10 +147,10 @@ export const TicketDeskPage: React.FC = () => {
       {/* Page Title & Actions */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: 'var(--text-color, #111827)' }}>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: 'var(--text-dark)' }}>
             Reactive Support Desk & SLA Management
           </h1>
-          <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: '#6b7280' }}>
+          <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
             Unified ticketing, Ethiopian working-hour SLA telemetry, and escalation tracking.
           </p>
         </div>
@@ -175,46 +176,46 @@ export const TicketDeskPage: React.FC = () => {
           gap: '14px',
         }}
       >
-        <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e5e7eb', backgroundColor: '#ffffff' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#6b7280', textTransform: 'uppercase' }}>Total Tickets</div>
-          <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#111827', marginTop: '4px' }}>
+        <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Total Tickets</div>
+          <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--text-dark)', marginTop: '4px' }}>
             {analytics?.totalTickets ?? '—'}
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '4px' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>
             {analytics?.openTickets ?? 0} active / in triage
           </div>
         </div>
 
-        <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e5e7eb', backgroundColor: '#ffffff' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#d97706', textTransform: 'uppercase' }}>In Progress</div>
-          <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#d97706', marginTop: '4px' }}>
+        <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--status-amber)', textTransform: 'uppercase' }}>In Progress</div>
+          <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--status-amber)', marginTop: '4px' }}>
             {analytics?.inProgressTickets ?? '—'}
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '4px' }}>Under active investigation</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>Under active investigation</div>
         </div>
 
-        <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e5e7eb', backgroundColor: '#ffffff' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#dc2626', textTransform: 'uppercase' }}>Critical / Blocker</div>
-          <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#dc2626', marginTop: '4px' }}>
+        <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--status-red)', textTransform: 'uppercase' }}>Critical / Blocker</div>
+          <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--status-red)', marginTop: '4px' }}>
             {analytics?.criticalTickets ?? '—'}
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '4px' }}>4h - 8h SLA threshold</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>4h - 8h SLA threshold</div>
         </div>
 
-        <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e5e7eb', backgroundColor: '#ffffff' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#ef4444', textTransform: 'uppercase' }}>SLA Breached</div>
-          <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#ef4444', marginTop: '4px' }}>
+        <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--status-red)', textTransform: 'uppercase' }}>SLA Breached</div>
+          <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--status-red)', marginTop: '4px' }}>
             {analytics?.breachedTickets ?? '—'}
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '4px' }}>Requires immediate escalation</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>Requires immediate escalation</div>
         </div>
 
-        <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e5e7eb', backgroundColor: '#ffffff' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#10b981', textTransform: 'uppercase' }}>SLA Compliance</div>
-          <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#10b981', marginTop: '4px' }}>
+        <div className="stat-card" style={{ padding: '16px', borderRadius: '10px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-surface)' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--status-green)', textTransform: 'uppercase' }}>SLA Compliance</div>
+          <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--status-green)', marginTop: '4px' }}>
             {analytics ? `${analytics.slaComplianceRate}%` : '—'}
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginTop: '4px' }}>Resolved within deadline</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>Resolved within deadline</div>
         </div>
       </div>
 
@@ -225,10 +226,10 @@ export const TicketDeskPage: React.FC = () => {
           flexWrap: 'wrap',
           gap: '10px',
           alignItems: 'center',
-          backgroundColor: '#ffffff',
+          backgroundColor: 'var(--bg-surface)',
           padding: '14px 16px',
           borderRadius: '10px',
-          border: '1px solid #e5e7eb',
+          border: '1px solid var(--border)',
         }}
       >
         <input
@@ -301,8 +302,8 @@ export const TicketDeskPage: React.FC = () => {
               setPage(1);
             }}
           />
-          <span style={{ fontWeight: 500, color: slaBreachedOnly ? '#ef4444' : '#4b5563' }}>
-            ⚠️ Breached SLA Only
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 500, color: slaBreachedOnly ? 'var(--status-red)' : 'var(--text-secondary)' }}>
+            <AlertTriangleIcon size={13} aria-hidden="true" /> Breached SLA only
           </span>
         </label>
       </div>
@@ -310,9 +311,9 @@ export const TicketDeskPage: React.FC = () => {
       {/* Ticket Table */}
       <div
         style={{
-          backgroundColor: '#ffffff',
+          backgroundColor: 'var(--bg-surface)',
           borderRadius: '10px',
-          border: '1px solid #e5e7eb',
+          border: '1px solid var(--border)',
           overflow: 'hidden',
         }}
       >
@@ -322,9 +323,9 @@ export const TicketDeskPage: React.FC = () => {
             <p className="text-muted text-sm mt-3">Loading tickets from database...</p>
           </div>
         ) : tickets.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '60px 20px', color: '#9ca3af' }}>
-            <div style={{ fontSize: '2rem', marginBottom: '8px' }}>📋</div>
-            <div style={{ fontWeight: 600, fontSize: '1rem', color: '#374151' }}>No tickets match your filter criteria</div>
+          <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-light)' }}>
+            <div style={{ marginBottom: '8px', color: 'var(--text-muted)' }}><InboxIcon size={30} aria-hidden="true" /></div>
+            <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-secondary)' }}>No tickets match your filter criteria</div>
             <p style={{ fontSize: '0.85rem', margin: '4px 0 16px 0' }}>Try adjusting your search query, priority, or status filters.</p>
             <Button variant="outline" size="sm" onClick={() => {
               setSearchTerm('');
@@ -341,7 +342,7 @@ export const TicketDeskPage: React.FC = () => {
           <div style={{ overflowX: 'auto' }}>
             <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
               <thead>
-                <tr style={{ backgroundColor: '#f9fafb', borderBottom: '1px solid #e5e7eb', textAlign: 'left', color: '#6b7280' }}>
+                <tr style={{ backgroundColor: 'var(--bg-secondary-surface)', borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--text-muted)' }}>
                   <th style={{ padding: '12px 16px', fontWeight: 600 }}>TICKET</th>
                   <th style={{ padding: '12px 16px', fontWeight: 600 }}>CUSTOMER / SCOPE</th>
                   <th style={{ padding: '12px 16px', fontWeight: 600 }}>PRIORITY</th>
@@ -357,25 +358,25 @@ export const TicketDeskPage: React.FC = () => {
                   <tr
                     key={t.id}
                     style={{
-                      borderBottom: '1px solid #f3f4f6',
+                      borderBottom: '1px solid var(--border-light)',
                       backgroundColor: t.slaBreached ? 'rgba(239, 68, 68, 0.03)' : undefined,
                     }}
                   >
                     <td style={{ padding: '12px 16px' }}>
-                      <div style={{ fontFamily: 'monospace', fontWeight: 700, color: '#1d4ed8' }}>
+                      <div style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--primary-hover)' }}>
                         {t.ticketNumber}
                       </div>
-                      <div style={{ fontWeight: 600, color: '#111827', marginTop: '2px' }}>
+                      <div style={{ fontWeight: 600, color: 'var(--text-dark)', marginTop: '2px' }}>
                         {t.title}
                       </div>
                       <div className="text-xs text-muted">
                         Category: {t.categoryName}
-                        {t.escalatedFromFeedbackId && ' · ⚡ Escalated'}
+                        {t.escalatedFromFeedbackId && ' · Escalated'}
                       </div>
                     </td>
 
                     <td style={{ padding: '12px 16px' }}>
-                      <div style={{ fontWeight: 600, color: '#111827' }}>{t.organizationName}</div>
+                      <div style={{ fontWeight: 600, color: 'var(--text-dark)' }}>{t.organizationName}</div>
                       <div className="text-xs text-muted">
                         {t.projectName} {t.moduleName ? `(${t.moduleName})` : ''}
                       </div>
@@ -396,15 +397,19 @@ export const TicketDeskPage: React.FC = () => {
 
                     <td style={{ padding: '12px 16px' }}>
                       {t.status === 'Resolved' || t.status === 'Closed' ? (
-                        <div className="text-xs" style={{ color: t.slaBreached ? '#ef4444' : '#10b981', fontWeight: 600 }}>
-                          {t.slaBreached ? '⚠️ Resolved (Breached)' : '✓ Met SLA'}
+                        <div className="text-xs" style={{ color: t.slaBreached ? 'var(--status-red)' : 'var(--status-green)', fontWeight: 600 }}>
+                          {t.slaBreached ? 'Resolved (breached)' : 'Met SLA'}
                         </div>
                       ) : (
                         <div>
-                          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: t.slaBreached ? '#ef4444' : '#059669' }}>
-                            {t.slaBreached ? '⚠️ BREACHED' : `⏱️ ${t.remainingWorkingHours}h left`}
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', fontWeight: 600, color: t.slaBreached ? 'var(--status-red)' : 'var(--status-green)' }}>
+                            {t.slaBreached ? (
+                              <><AlertTriangleIcon size={12} aria-hidden="true" /> BREACHED</>
+                            ) : (
+                              <><ClockIcon size={12} aria-hidden="true" /> {t.remainingWorkingHours}h left</>
+                            )}
                           </div>
-                          <div style={{ fontSize: '0.7rem', color: '#9ca3af' }}>
+                          <div style={{ fontSize: '0.7rem', color: 'var(--text-light)' }}>
                             Due: {new Date(t.slaDeadline).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                           </div>
                         </div>
@@ -413,21 +418,21 @@ export const TicketDeskPage: React.FC = () => {
 
                     <td style={{ padding: '12px 16px' }}>
                       {t.isWarrantyCovered ? (
-                        <span style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 500 }}>
-                          ✓ Active Warranty
+                        <span style={{ fontSize: '0.75rem', color: 'var(--status-green)', fontWeight: 500 }}>
+                          Active warranty
                         </span>
                       ) : (
                         <Badge variant="purple" size="sm">
-                          💳 Out of Scope
+                          Out of scope
                         </Badge>
                       )}
                     </td>
 
                     <td style={{ padding: '12px 16px' }}>
                       {t.assignedToUserName ? (
-                        <span style={{ fontWeight: 500, color: '#374151' }}>{t.assignedToUserName}</span>
+                        <span style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>{t.assignedToUserName}</span>
                       ) : (
-                        <span style={{ color: '#9ca3af', fontStyle: 'italic' }}>Unassigned</span>
+                        <span style={{ color: 'var(--text-light)', fontStyle: 'italic' }}>Unassigned</span>
                       )}
                     </td>
 
@@ -449,7 +454,7 @@ export const TicketDeskPage: React.FC = () => {
 
         {/* Pagination */}
         {totalCount > pageSize && (
-          <div style={{ padding: '12px 16px', borderTop: '1px solid #e5e7eb' }}>
+          <div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)' }}>
             <Pagination
               currentPage={page}
               totalCount={totalCount}

@@ -101,7 +101,7 @@ public class AssignmentService : IAssignmentService
                 UserPhoneNumber = sa.User.PhoneNumber,
                 ProjectId = sa.ProjectId,
                 ProjectName = sa.Project.Name,
-                OrganizationName = sa.Project.Organization != null ? sa.Project.Organization.Name : null,
+                OrganizationName = sa.Project.Organizations.Select(o => o.Name).FirstOrDefault(),
                 ProjectModuleId = sa.ProjectModuleId,
                 ModuleName = sa.ProjectModule != null ? sa.ProjectModule.Name : null,
                 IsActive = sa.IsActive,
@@ -128,7 +128,7 @@ public class AssignmentService : IAssignmentService
             .AsNoTracking()
             .Include(s => s.User)
             .Include(s => s.Project)
-                .ThenInclude(p => p.Organization)
+                .ThenInclude(p => p.Organizations)
             .Include(s => s.ProjectModule)
             .FirstOrDefaultAsync(s => s.Id == id);
 
@@ -147,7 +147,7 @@ public class AssignmentService : IAssignmentService
             UserPhoneNumber = sa.User.PhoneNumber,
             ProjectId = sa.ProjectId,
             ProjectName = sa.Project.Name,
-            OrganizationName = sa.Project.Organization?.Name,
+            OrganizationName = sa.Project.Organizations.OrderBy(o => o.Name).Select(o => o.Name).FirstOrDefault(),
             ProjectModuleId = sa.ProjectModuleId,
             ModuleName = sa.ProjectModule != null ? sa.ProjectModule.Name : null,
             IsActive = sa.IsActive,
@@ -184,7 +184,7 @@ public class AssignmentService : IAssignmentService
                 UserPhoneNumber = sa.User.PhoneNumber,
                 ProjectId = sa.ProjectId,
                 ProjectName = sa.Project.Name,
-                OrganizationName = sa.Project.Organization != null ? sa.Project.Organization.Name : null,
+                OrganizationName = sa.Project.Organizations.Select(o => o.Name).FirstOrDefault(),
                 ProjectModuleId = sa.ProjectModuleId,
                 ModuleName = sa.ProjectModule != null ? sa.ProjectModule.Name : null,
                 IsActive = sa.IsActive,
@@ -222,7 +222,7 @@ public class AssignmentService : IAssignmentService
                 UserPhoneNumber = sa.User.PhoneNumber,
                 ProjectId = sa.ProjectId,
                 ProjectName = sa.Project.Name,
-                OrganizationName = sa.Project.Organization != null ? sa.Project.Organization.Name : null,
+                OrganizationName = sa.Project.Organizations.Select(o => o.Name).FirstOrDefault(),
                 ProjectModuleId = sa.ProjectModuleId,
                 ModuleName = sa.ProjectModule != null ? sa.ProjectModule.Name : null,
                 IsActive = sa.IsActive,

@@ -460,6 +460,24 @@ namespace Implementation.Migrations
                     b.ToTable("OrganizationContracts");
                 });
 
+            modelBuilder.Entity("Infrustructure.Models.OrganizationProject", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("OrganizationId", "ProjectId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("OrganizationProjects");
+                });
+
             modelBuilder.Entity("Infrustructure.Models.OrganizationServiceSubscription", b =>
                 {
                     b.Property<Guid>("OrganizationId")
@@ -567,9 +585,6 @@ namespace Implementation.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
-                    b.Property<Guid>("OrganizationId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<string>("SecondaryContactPersonName")
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
@@ -591,8 +606,6 @@ namespace Implementation.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("OrganizationId");
 
                     b.ToTable("Projects");
                 });
@@ -1139,6 +1152,25 @@ namespace Implementation.Migrations
                     b.Navigation("Organization");
                 });
 
+            modelBuilder.Entity("Infrustructure.Models.OrganizationProject", b =>
+                {
+                    b.HasOne("Infrustructure.Models.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Infrustructure.Models.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Organization");
+
+                    b.Navigation("Project");
+                });
+
             modelBuilder.Entity("Infrustructure.Models.OrganizationServiceSubscription", b =>
                 {
                     b.HasOne("Infrustructure.Models.Organization", "Organization")
@@ -1190,17 +1222,6 @@ namespace Implementation.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("SubmittedByUser");
-                });
-
-            modelBuilder.Entity("Infrustructure.Models.Project", b =>
-                {
-                    b.HasOne("Infrustructure.Models.Organization", "Organization")
-                        .WithMany("Projects")
-                        .HasForeignKey("OrganizationId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Organization");
                 });
 
             modelBuilder.Entity("Infrustructure.Models.ProjectModule", b =>
@@ -1380,8 +1401,6 @@ namespace Implementation.Migrations
                     b.Navigation("ContactPersons");
 
                     b.Navigation("Contracts");
-
-                    b.Navigation("Projects");
 
                     b.Navigation("ServiceSubscriptions");
                 });
