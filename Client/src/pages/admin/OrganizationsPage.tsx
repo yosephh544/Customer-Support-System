@@ -15,6 +15,7 @@ import { PlusIcon, EditIcon, TrashIcon, BuildingIcon, PdfIcon, LayersIcon, Proje
 import { exportToPdf } from '../../utils/exportUtils';
 import type { Organization, Project, ServiceCatalogItem } from '../../types';
 import { validateEmail, validatePhone, sanitizePhoneInput } from '../../utils/validation';
+import { useAuth } from '../../context/AuthContext';
 
 export interface OrganizationsPageProps {
   readOnly?: boolean;
@@ -25,6 +26,27 @@ interface ContractInsight {
   tone: 'success' | 'warning' | 'danger';
   progress: number;
 }
+
+interface ContractDraft {
+  startDate: string;
+  endDate: string;
+  document: File | null;
+}
+
+const emptyContractDraft: ContractDraft = { startDate: '', endDate: '', document: null };
+
+const validateContractDraft = (draft?: ContractDraft): string | null => {
+  if (!draft || !draft.startDate || !draft.endDate || !draft.document) {
+    return 'Each selected project needs contract start date, end date, and a contract document.';
+  }
+  if (draft.startDate > draft.endDate) {
+    return 'Contract start date must be on or before its end date.';
+  }
+  if (draft.document.size > 10 * 1024 * 1024) {
+    return 'Contract document must be no larger than 10 MB.';
+  }
+  return null;
+};
 
 const getInitials = (name: string) =>
   name
@@ -74,6 +96,8 @@ const getContractBadgeVariant = (status?: string): 'success' | 'danger' | 'neutr
 };
 
 export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly = false }) => {
+  const { hasPermission } = useAuth();
+  const canManageCatalog = !readOnly && hasPermission('ServiceCatalog.Manage');
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [serviceCatalog, setServiceCatalog] = useState<ServiceCatalogItem[]>([]);
@@ -99,14 +123,28 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
   const [address, setAddress] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
-  const [newProjectNames, setNewProjectNames] = useState<string[]>([]);
-  const [newProjectDraft, setNewProjectDraft] = useState('');
-  const [contractStartDate, setContractStartDate] = useState('');
-  const [contractEndDate, setContractEndDate] = useState('');
-  const [contractDocument, setContractDocument] = useState<File | null>(null);
-  const [contractFileInputKey, setContractFileInputKey] = useState(0);
+  const [projectContractDrafts, setProjectContractDrafts] = useState<Record<string, ContractDraft>>({});
+  const [createFileKeys, setCreateFileKeys] = useState<Record<string, number>>({});
   const [formError, setFormError] = useState<{ message: string; details?: string[] } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Projects & contracts manager
+  const [isContractsModalOpen, setIsContractsModalOpen] = useState(false);
+  const [contractsOrg, setContractsOrg] = useState<Organization | null>(null);
+  const [contractsLoading, setContractsLoading] = useState(false);
+  const [contractsError, setContractsError] = useState<{ message: string; details?: string[] } | null>(null);
+  const [contractActionBusy, setContractActionBusy] = useState<string | null>(null);
+  const [renewingProjectId, setRenewingProjectId] = useState<string | null>(null);
+  const [renewStartDate, setRenewStartDate] = useState('');
+  const [renewEndDate, setRenewEndDate] = useState('');
+  const [renewDocument, setRenewDocument] = useState<File | null>(null);
+  const [renewFileKey, setRenewFileKey] = useState(0);
+  const [addProjectId, setAddProjectId] = useState('');
+  const [addStartDate, setAddStartDate] = useState('');
+  const [addEndDate, setAddEndDate] = useState('');
+  const [addDocument, setAddDocument] = useState<File | null>(null);
+  const [addFileKey, setAddFileKey] = useState(0);
+  const [projectToRemove, setProjectToRemove] = useState<{ projectId: string; projectName: string } | null>(null);
 
   // Delete confirm dialog
   const [orgToDelete, setOrgToDelete] = useState<Organization | null>(null);
@@ -191,6 +229,37 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
         ? previous.filter((id) => id !== projectId)
         : [...previous, projectId]
     );
+    setProjectContractDrafts((previous) => {
+      const next = { ...previous };
+      if (next[projectId] && selectedProjectIds.includes(projectId)) {
+        delete next[projectId];
+      } else {
+        next[projectId] = { ...emptyContractDraft };
+      }
+      return next;
+    });
+    setCreateFileKeys((previous) => ({ ...previous, [projectId]: (previous[projectId] || 0) + 1 }));
+  };
+
+  const updateProjectContractDraft = (projectId: string, patch: Partial<ContractDraft>) => {
+    setProjectContractDrafts((previous) => ({
+      ...previous,
+      [projectId]: { ...(previous[projectId] || emptyContractDraft), ...patch },
+    }));
+  };
+
+  const resetContractsManager = () => {
+    setRenewingProjectId(null);
+    setRenewStartDate('');
+    setRenewEndDate('');
+    setRenewDocument(null);
+    setRenewFileKey((key) => key + 1);
+    setAddProjectId('');
+    setAddStartDate('');
+    setAddEndDate('');
+    setAddDocument(null);
+    setAddFileKey((key) => key + 1);
+    setContractsError(null);
   };
 
   const handleOpenCreateModal = () => {
@@ -203,12 +272,8 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
     setAddress('');
     setIsActive(true);
     setSelectedProjectIds([]);
-    setNewProjectNames([]);
-    setNewProjectDraft('');
-    setContractStartDate('');
-    setContractEndDate('');
-    setContractDocument(null);
-    setContractFileInputKey((key) => key + 1);
+    setProjectContractDrafts({});
+    setCreateFileKeys({});
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -222,26 +287,8 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
     setEmailError(null);
     setAddress(org.address || '');
     setIsActive(org.isActive);
-    setSelectedProjectIds(org.projectIds || []);
-    setNewProjectNames([]);
-    setNewProjectDraft('');
-    setContractStartDate(org.contractStartDate || '');
-    setContractEndDate(org.contractEndDate || '');
-    setContractDocument(null);
-    setContractFileInputKey((key) => key + 1);
     setFormError(null);
     setIsModalOpen(true);
-  };
-
-  const handleAddNewProject = () => {
-    const value = newProjectDraft.trim();
-    if (!value) {
-      return;
-    }
-    if (!newProjectNames.some((projectName) => projectName.toLowerCase() === value.toLowerCase())) {
-      setNewProjectNames((previous) => [...previous, value]);
-    }
-    setNewProjectDraft('');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -275,31 +322,21 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
       }
     }
 
-    if (!editingOrg && (!contractStartDate || !contractEndDate || !contractDocument)) {
-      setFormError({ message: 'Contract start date, end date, and contract document are required.' });
-      return;
-    }
-
-    if (editingOrg &&
-        !contractDocument &&
-        (contractStartDate !== (editingOrg.contractStartDate || '') ||
-         contractEndDate !== (editingOrg.contractEndDate || ''))) {
-      setFormError({ message: 'Upload a replacement contract when changing contract dates.' });
-      return;
-    }
-
-    if (contractStartDate && contractEndDate && contractStartDate > contractEndDate) {
-      setFormError({ message: 'Contract start date must be on or before its end date.' });
-      return;
-    }
-
-    if (contractDocument && contractDocument.size > 10 * 1024 * 1024) {
-      setFormError({ message: 'Contract document must be no larger than 10 MB.' });
-      return;
+    if (!editingOrg) {
+      if (selectedProjectIds.length === 0) {
+        setFormError({ message: 'Select at least one project and provide its contract.' });
+        return;
+      }
+      for (const projectId of selectedProjectIds) {
+        const contractError = validateContractDraft(projectContractDrafts[projectId]);
+        if (contractError) {
+          setFormError({ message: contractError });
+          return;
+        }
+      }
     }
 
     setIsSubmitting(true);
-    let organizationProfileSaved = false;
     try {
       if (editingOrg) {
         await organizationsApi.updateOrganization(editingOrg.id, {
@@ -308,23 +345,8 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
           phone: phone.trim() || undefined,
           address: address.trim() || undefined,
           isActive,
-          projectIds: selectedProjectIds,
-          newProjectNames,
         });
-        organizationProfileSaved = true;
-        if (contractDocument) {
-          if (!contractStartDate || !contractEndDate) {
-            throw new Error('Provide both contract dates before uploading a replacement contract.');
-          }
-          await organizationsApi.renewContract(editingOrg.id, {
-            contractStartDate,
-            contractEndDate,
-            contractDocument,
-          });
-          setSuccessMessage(`Organization "${name.trim()}" updated and contract renewed successfully.`);
-        } else {
-          setSuccessMessage(`Organization "${name.trim()}" updated successfully.`);
-        }
+        setSuccessMessage(`Organization "${name.trim()}" updated successfully.`);
       } else {
         await organizationsApi.createOrganizationWithContract({
           name: name.trim(),
@@ -332,26 +354,25 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
           phone: phone.trim() || undefined,
           address: address.trim() || undefined,
           isActive,
-          projectIds: selectedProjectIds,
-          newProjectNames,
-          contractStartDate,
-          contractEndDate,
-          contractDocument: contractDocument!,
+          contracts: selectedProjectIds.map((projectId) => {
+            const draft = projectContractDrafts[projectId];
+            return {
+              projectId,
+              startDate: draft.startDate,
+              endDate: draft.endDate,
+              document: draft.document!,
+            };
+          }),
         });
-        setSuccessMessage(`Organization "${name.trim()}" and its support contract registered successfully.`);
+        setSuccessMessage(`Organization "${name.trim()}" and its per-project contracts registered successfully.`);
       }
       setIsModalOpen(false);
       loadOrganizations();
     } catch (err: any) {
       setFormError({
-        message: organizationProfileSaved
-          ? `Organization details were saved, but contract renewal failed: ${err.message || 'Please try again.'}`
-          : err.message || (editingOrg ? 'Failed to save organization.' : 'Failed to register organization.'),
+        message: err.message || (editingOrg ? 'Failed to save organization.' : 'Failed to register organization.'),
         details: err.errors,
       });
-      if (organizationProfileSaved) {
-        loadOrganizations();
-      }
     } finally {
       setIsSubmitting(false);
     }
@@ -379,21 +400,160 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
     }
   };
 
-  const handleDownloadContract = async (org: Organization) => {
-    if (!org.currentContractId) return;
+  const handleDownloadContract = async (organizationId: string, contractId?: string, fileName?: string) => {
+    if (!contractId) return;
     try {
-      const file = await organizationsApi.getContractDocument(org.id, org.currentContractId);
+      const file = await organizationsApi.getContractDocument(organizationId, contractId);
       const fileUrl = URL.createObjectURL(file);
       const link = document.createElement('a');
       link.href = fileUrl;
-      link.download = org.contractFileName || 'organization-contract';
+      link.download = fileName || 'project-contract';
       link.click();
       URL.revokeObjectURL(fileUrl);
     } catch (err: any) {
       setPageError({
-        message: err.message || 'Failed to download organization contract.',
+        message: err.message || 'Failed to download project contract.',
         details: err.errors,
       });
+    }
+  };
+
+  const loadOrganizationDetails = async (organizationId: string) => {
+    const details = await organizationsApi.getOrganizationById(organizationId);
+    setContractsOrg(details);
+    return details;
+  };
+
+  const handleOpenContractsModal = async (org: Organization) => {
+    setContractsOrg(org);
+    setContractsError(null);
+    resetContractsManager();
+    setIsContractsModalOpen(true);
+    setContractsLoading(true);
+    try {
+      await loadOrganizationDetails(org.id);
+    } catch (err: any) {
+      setContractsError({
+        message: err.message || 'Failed to load projects and contracts.',
+        details: err.errors,
+      });
+    } finally {
+      setContractsLoading(false);
+    }
+  };
+
+  const handleCloseContractsModal = () => {
+    setIsContractsModalOpen(false);
+    setContractsOrg(null);
+    setProjectToRemove(null);
+    setContractActionBusy(null);
+  };
+
+  const handleStartRenew = (projectId: string) => {
+    setRenewingProjectId(projectId);
+    setRenewStartDate('');
+    setRenewEndDate('');
+    setRenewDocument(null);
+    setRenewFileKey((key) => key + 1);
+  };
+
+  const handleSubmitRenew = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contractsOrg || !renewingProjectId) return;
+    const contractError = validateContractDraft({
+      startDate: renewStartDate,
+      endDate: renewEndDate,
+      document: renewDocument,
+    });
+    if (contractError) {
+      setContractsError({ message: contractError });
+      return;
+    }
+
+    setContractsError(null);
+    setContractActionBusy(`renew:${renewingProjectId}`);
+    try {
+      await organizationsApi.renewContract(contractsOrg.id, renewingProjectId, {
+        contractStartDate: renewStartDate,
+        contractEndDate: renewEndDate,
+        contractDocument: renewDocument!,
+      });
+      const projectName = contractsOrg.projectContracts?.find((c) => c.projectId === renewingProjectId)?.projectName;
+      await loadOrganizationDetails(contractsOrg.id);
+      loadOrganizations();
+      setSuccessMessage(`Contract${projectName ? ` for "${projectName}"` : ''} renewed successfully.`);
+      setRenewingProjectId(null);
+    } catch (err: any) {
+      setContractsError({
+        message: err.message || 'Failed to renew project contract.',
+        details: err.errors,
+      });
+    } finally {
+      setContractActionBusy(null);
+    }
+  };
+
+  const handleAddProjectContract = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contractsOrg) return;
+    if (!addProjectId) {
+      setContractsError({ message: 'Select a project to add.' });
+      return;
+    }
+    const contractError = validateContractDraft({
+      startDate: addStartDate,
+      endDate: addEndDate,
+      document: addDocument,
+    });
+    if (contractError) {
+      setContractsError({ message: contractError });
+      return;
+    }
+
+    setContractsError(null);
+    setContractActionBusy('add');
+    try {
+      await organizationsApi.addOrganizationProject(contractsOrg.id, {
+        projectId: addProjectId,
+        contractStartDate: addStartDate,
+        contractEndDate: addEndDate,
+        contractDocument: addDocument!,
+      });
+      await loadOrganizationDetails(contractsOrg.id);
+      loadOrganizations();
+      setSuccessMessage('Project and contract added to the organization.');
+      setAddProjectId('');
+      setAddStartDate('');
+      setAddEndDate('');
+      setAddDocument(null);
+      setAddFileKey((key) => key + 1);
+    } catch (err: any) {
+      setContractsError({
+        message: err.message || 'Failed to add project to the organization.',
+        details: err.errors,
+      });
+    } finally {
+      setContractActionBusy(null);
+    }
+  };
+
+  const handleConfirmRemoveProject = async () => {
+    if (!contractsOrg || !projectToRemove) return;
+    setContractsError(null);
+    setContractActionBusy(`remove:${projectToRemove.projectId}`);
+    try {
+      await organizationsApi.removeOrganizationProject(contractsOrg.id, projectToRemove.projectId);
+      await loadOrganizationDetails(contractsOrg.id);
+      loadOrganizations();
+      setSuccessMessage(`Project "${projectToRemove.projectName}" removed from the organization.`);
+      setProjectToRemove(null);
+    } catch (err: any) {
+      setContractsError({
+        message: err.message || 'Failed to remove project from the organization.',
+        details: err.errors,
+      });
+    } finally {
+      setContractActionBusy(null);
     }
   };
 
@@ -471,13 +631,20 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
       header: 'PROJECTS',
       render: (o) =>
         o.projectCount > 0 ? (
-          <span className="org-project-count">
-            <ProjectIcon size={13} />
-            {o.projectCount}
-            <span className="org-project-count-label">
-              {o.projectCount === 1 ? 'project' : 'projects'}
+          <div className="org-project-count-stack">
+            <span className="org-project-count">
+              <ProjectIcon size={13} />
+              {o.projectCount}
+              <span className="org-project-count-label">
+                {o.projectCount === 1 ? 'project' : 'projects'}
+              </span>
             </span>
-          </span>
+            {o.contractCount > 0 && (
+              <span className="org-contract-count-label">
+                {o.contractCount} active {o.contractCount === 1 ? 'contract' : 'contracts'}
+              </span>
+            )}
+          </div>
         ) : (
           <span className="org-empty-hint">None linked</span>
         ),
@@ -560,13 +727,22 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
                   <button
                     type="button"
                     className="icon-action-btn"
-                    onClick={() => handleDownloadContract(o)}
-                    title="Download contract"
-                    aria-label={`Download contract for ${o.name}`}
+                    onClick={() => handleDownloadContract(o.id, o.currentContractId, o.contractFileName)}
+                    title="Download latest contract"
+                    aria-label={`Download latest contract for ${o.name}`}
                   >
                     <PdfIcon size={14} />
                   </button>
                 )}
+                <button
+                  type="button"
+                  className="icon-action-btn"
+                  onClick={() => handleOpenContractsModal(o)}
+                  title="Manage projects & contracts"
+                  aria-label={`Manage projects and contracts for ${o.name}`}
+                >
+                  <LayersIcon size={14} />
+                </button>
                 <button
                   type="button"
                   className="icon-action-btn"
@@ -659,7 +835,7 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
         </div>
 
         <div className="orgs-hero-actions">
-          {!readOnly && (
+          {canManageCatalog && (
             <button
               type="button"
               className="orgs-catalog-btn"
@@ -867,145 +1043,145 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
             )}
           </div>
 
-          <div className="org-form-section">
-            <div className="org-form-section-head">
-              <h3 className="org-form-section-title">
-                Linked Projects
-                <span className="org-form-section-count">
-                  {selectedProjectIds.length + newProjectNames.length}
-                </span>
-              </h3>
-              <p className="org-form-section-desc">
-                Pick registered projects or create new ones inline. Projects can be shared across organizations.
-              </p>
-            </div>
+          {editingOrg ? (
+            <div className="org-form-section">
+              <div className="org-form-section-head">
+                <h3 className="org-form-section-title">
+                  Linked Projects &amp; Contracts
+                  <span className="org-form-section-count">{(editingOrg.projectIds || []).length}</span>
+                </h3>
+                <p className="org-form-section-desc">
+                  Each project carries its own contract. Renew, add, or remove project coverage from the contracts manager.
+                </p>
+              </div>
 
-            {projects.length > 0 && (
-              <div className="org-project-picker" role="group" aria-label="Linked projects">
-                {projects.map((project) => {
-                  const selected = selectedProjectIds.includes(project.id);
-                  return (
-                    <label
-                      key={project.id}
-                      className={`org-project-option${selected ? ' selected' : ''}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        onChange={() => toggleProjectSelection(project.id)}
-                      />
-                      <span className="org-project-check">
-                        {selected && <CheckIcon size={11} />}
+              {(editingOrg.projectIds || []).length === 0 ? (
+                <p className="org-project-hint">No projects are linked to this organization yet.</p>
+              ) : (
+                <div className="org-linked-project-list">
+                  {(editingOrg.projectIds || []).map((projectId) => {
+                    const project = projects.find((item) => item.id === projectId);
+                    return (
+                      <span key={projectId} className="org-staged-project-chip">
+                        <ProjectIcon size={12} />
+                        <span>{project?.name || 'Project'}</span>
                       </span>
-                      <span className="org-project-copy">
-                        <span className="org-project-name">{project.name}</span>
-                        <span className="org-project-orgs">
-                          {project.organizationNames?.length
-                            ? project.organizationNames.join(' · ')
-                            : 'Not linked to any other organization'}
+                    );
+                  })}
+                </div>
+              )}
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setIsModalOpen(false);
+                  handleOpenContractsModal(editingOrg);
+                }}
+                leftIcon={<LayersIcon size={14} />}
+              >
+                Manage Projects &amp; Contracts
+              </Button>
+            </div>
+          ) : (
+            <div className="org-form-section">
+              <div className="org-form-section-head">
+                <h3 className="org-form-section-title">
+                  Projects &amp; Contracts
+                  <span className="org-form-section-count">{selectedProjectIds.length}</span>
+                </h3>
+                <p className="org-form-section-desc">
+                  Projects are created on the Projects page first. Select the projects this organization covers — each one needs its own contract dates and document.
+                </p>
+              </div>
+
+              {projects.length > 0 ? (
+                <div className="org-project-picker" role="group" aria-label="Linked projects">
+                  {projects.map((project) => {
+                    const selected = selectedProjectIds.includes(project.id);
+                    return (
+                      <label
+                        key={project.id}
+                        className={`org-project-option${selected ? ' selected' : ''}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => toggleProjectSelection(project.id)}
+                        />
+                        <span className="org-project-check">
+                          {selected && <CheckIcon size={11} />}
                         </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-            {projects.length === 0 && (
-              <p className="org-project-hint">
-                No projects registered yet. Create one below and it will be linked automatically.
-              </p>
-            )}
+                        <span className="org-project-copy">
+                          <span className="org-project-name">{project.name}</span>
+                          <span className="org-project-orgs">
+                            {project.organizationNames?.length
+                              ? project.organizationNames.join(' · ')
+                              : 'Not linked to any other organization'}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="org-project-hint">
+                  No projects registered yet. Create the project on the Projects page first, then register the organization here.
+                </p>
+              )}
 
-            <Input
-              label="Create a Project"
-              value={newProjectDraft}
-              onChange={(e) => setNewProjectDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddNewProject();
-                }
-              }}
-              helperText="Type a project name and press Add if it does not exist yet."
-            />
-            <div className="flex justify-end -mt-2 mb-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleAddNewProject}
-                disabled={!newProjectDraft.trim()}
-              >
-                Add Project
-              </Button>
+              {selectedProjectIds.map((projectId) => {
+                const project = projects.find((item) => item.id === projectId);
+                const draft = projectContractDrafts[projectId] || emptyContractDraft;
+                if (!project) return null;
+                return (
+                  <div key={projectId} className="org-contract-editor">
+                    <div className="org-contract-editor-head">
+                      <span className="org-contract-editor-title">
+                        <ProjectIcon size={13} />
+                        {project.name}
+                      </span>
+                      <button
+                        type="button"
+                        className="org-chip-remove"
+                        onClick={() => toggleProjectSelection(projectId)}
+                        aria-label={`Remove ${project.name}`}
+                        title={`Remove ${project.name}`}
+                      >
+                        ×
+                      </button>
+                    </div>
+                    <div className="user-form-grid">
+                      <Input
+                        label="Contract from"
+                        type="date"
+                        required
+                        value={draft.startDate}
+                        onChange={(e) => updateProjectContractDraft(projectId, { startDate: e.target.value })}
+                      />
+                      <Input
+                        label="Contract to"
+                        type="date"
+                        required
+                        value={draft.endDate}
+                        onChange={(e) => updateProjectContractDraft(projectId, { endDate: e.target.value })}
+                      />
+                    </div>
+                    <Input
+                      key={`${projectId}-${createFileKeys[projectId] || 0}`}
+                      label="Contract Document"
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                      required
+                      onChange={(e) => updateProjectContractDraft(projectId, { document: e.target.files?.[0] || null })}
+                      helperText="Required. PDF, PNG, or JPEG, up to 10 MB."
+                    />
+                  </div>
+                );
+              })}
             </div>
-            {newProjectNames.length > 0 && (
-              <div className="org-staged-projects">
-                {newProjectNames.map((projectName) => (
-                  <span key={projectName} className="org-staged-project-chip">
-                    <ProjectIcon size={12} />
-                    <span>{projectName}</span>
-                    <button
-                      type="button"
-                      className="org-chip-remove"
-                      onClick={() => setNewProjectNames((previous) => previous.filter((name) => name !== projectName))}
-                      aria-label={`Remove ${projectName}`}
-                      title={`Remove ${projectName}`}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="org-form-section">
-            <div className="org-form-section-head">
-              <h3 className="org-form-section-title">Support Contract</h3>
-              <p className="org-form-section-desc">
-                Renewal notices go to linked customer users, Marketing Heads, and Support Heads.
-                Support access ends automatically when the contract expires.
-              </p>
-            </div>
-            <div className="user-form-grid">
-              <Input
-                label={editingOrg ? 'Replacement contract from' : 'Contract from'}
-                type="date"
-                required={!editingOrg}
-                value={contractStartDate}
-                onChange={(e) => setContractStartDate(e.target.value)}
-              />
-              <Input
-                label={editingOrg ? 'Replacement contract to' : 'Contract to'}
-                type="date"
-                required={!editingOrg}
-                value={contractEndDate}
-                onChange={(e) => setContractEndDate(e.target.value)}
-              />
-            </div>
-            <Input
-              key={contractFileInputKey}
-              label={editingOrg ? 'Replacement Contract Document (Optional)' : 'Contract Document'}
-              type="file"
-              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-              required={!editingOrg}
-              onChange={(e) => setContractDocument(e.target.files?.[0] || null)}
-              helperText={editingOrg
-                ? `Upload a new PDF or image to renew. Current document: ${editingOrg.contractFileName || 'none'}`
-                : 'Required. PDF, PNG, or JPEG, up to 10 MB.'}
-            />
-            {editingOrg?.currentContractId && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleDownloadContract(editingOrg)}
-                className="mb-3"
-              >
-                <PdfIcon size={14} /> Download Current Contract
-              </Button>
-            )}
-          </div>
+          )}
           <div className="modal-actions-right">
             <Button
               type="button"
@@ -1027,6 +1203,259 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
           </div>
         </form>
       </Modal>
+
+      {/* Projects & Contracts Manager */}
+      <Modal
+        isOpen={isContractsModalOpen}
+        onClose={handleCloseContractsModal}
+        size="xl"
+        title={contractsOrg ? `Projects & Contracts — ${contractsOrg.name}` : 'Projects & Contracts'}
+        description="Every project carries its own contract. Add projects created on the Projects page, renew coverage, or remove a project."
+      >
+        {contractsError && (
+          <Alert
+            variant="error"
+            message={contractsError.message}
+            details={contractsError.details}
+            onClose={() => setContractsError(null)}
+          />
+        )}
+
+        {contractsLoading ? (
+          <p className="org-project-hint">Loading projects and contracts…</p>
+        ) : contractsOrg ? (
+          <div className="org-contracts-workspace">
+            <div className="org-form-section">
+              <div className="org-form-section-head">
+                <h3 className="org-form-section-title">
+                  Linked Projects
+                  <span className="org-form-section-count">
+                    {contractsOrg.projectContracts?.length ?? 0}
+                  </span>
+                </h3>
+                <p className="org-form-section-desc">
+                  Renewal notices go to linked customer users, Marketing Heads, and Support Heads. Support access ends automatically when a project contract expires.
+                </p>
+              </div>
+
+              {(contractsOrg.projectContracts?.length ?? 0) === 0 ? (
+                <p className="org-project-hint">No projects linked yet. Add one below with its contract.</p>
+              ) : (
+                <div className="org-contract-list">
+                  {contractsOrg.projectContracts!.map((contract) => {
+                    const isRenewing = renewingProjectId === contract.projectId;
+                    const isBusy = contractActionBusy === `renew:${contract.projectId}`
+                      || contractActionBusy === `remove:${contract.projectId}`;
+                    return (
+                      <div key={contract.projectId} className="org-contract-row">
+                        <div className="org-contract-row-head">
+                          <span className="org-contract-editor-title">
+                            <ProjectIcon size={13} />
+                            {contract.projectName}
+                          </span>
+                          {contract.status && (
+                            <Badge variant={getContractBadgeVariant(contract.status)} size="sm">
+                              {contract.status}
+                            </Badge>
+                          )}
+                          <span className="org-contract-row-window">
+                            {formatDate(contract.startDate)} → {formatDate(contract.endDate)}
+                          </span>
+                        </div>
+
+                        {isRenewing ? (
+                          <form onSubmit={handleSubmitRenew} className="org-contract-renew-form">
+                            <div className="user-form-grid">
+                              <Input
+                                label="Contract from"
+                                type="date"
+                                required
+                                value={renewStartDate}
+                                onChange={(e) => setRenewStartDate(e.target.value)}
+                              />
+                              <Input
+                                label="Contract to"
+                                type="date"
+                                required
+                                value={renewEndDate}
+                                onChange={(e) => setRenewEndDate(e.target.value)}
+                              />
+                            </div>
+                            <Input
+                              key={`renew-${contract.projectId}-${renewFileKey}`}
+                              label="New Contract Document"
+                              type="file"
+                              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                              required
+                              onChange={(e) => setRenewDocument(e.target.files?.[0] || null)}
+                              helperText="PDF, PNG, or JPEG, up to 10 MB."
+                            />
+                            <div className="org-contract-row-actions">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setRenewingProjectId(null)}
+                                disabled={contractActionBusy === `renew:${contract.projectId}`}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                type="submit"
+                                variant="primary"
+                                size="sm"
+                                isLoading={contractActionBusy === `renew:${contract.projectId}`}
+                              >
+                                Renew Contract
+                              </Button>
+                            </div>
+                          </form>
+                        ) : (
+                          <div className="org-contract-row-meta">
+                            <span className="org-contract-file-name" title={contract.documentFileName || undefined}>
+                              {contract.documentFileName || 'No document on file'}
+                            </span>
+                            <div className="org-contract-row-actions">
+                              {contract.currentContractId && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleDownloadContract(contractsOrg.id, contract.currentContractId, contract.documentFileName)}
+                                >
+                                  <PdfIcon size={14} /> Download
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleStartRenew(contract.projectId)}
+                                disabled={isBusy || !!contractActionBusy}
+                              >
+                                Renew
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="danger"
+                                size="sm"
+                                onClick={() => setProjectToRemove({ projectId: contract.projectId, projectName: contract.projectName })}
+                                disabled={isBusy || !!contractActionBusy}
+                              >
+                                Remove
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="org-form-section">
+              <div className="org-form-section-head">
+                <h3 className="org-form-section-title">Add a Project</h3>
+                <p className="org-form-section-desc">
+                  Only projects created on the Projects page can be linked. Adding a project requires its own contract.
+                </p>
+              </div>
+
+              {(() => {
+                const linkedIds = new Set((contractsOrg.projects || []).map((project) => project.id));
+                const availableProjects = projects.filter((project) => !linkedIds.has(project.id));
+                return (
+                  <>
+                    {availableProjects.length === 0 ? (
+                      <p className="org-project-hint">
+                        No unlinked projects available. Create a new project on the Projects page first.
+                      </p>
+                    ) : (
+                      <label className="org-select-field">
+                        <span className="org-select-label">Project</span>
+                        <select
+                          className="org-select-control"
+                          value={addProjectId}
+                          onChange={(e) => setAddProjectId(e.target.value)}
+                        >
+                          <option value="">Select a project…</option>
+                          {availableProjects.map((project) => (
+                            <option key={project.id} value={project.id}>
+                              {project.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+
+                    <form onSubmit={handleAddProjectContract}>
+                      <div className="user-form-grid">
+                        <Input
+                          label="Contract from"
+                          type="date"
+                          required
+                          value={addStartDate}
+                          onChange={(e) => setAddStartDate(e.target.value)}
+                        />
+                        <Input
+                          label="Contract to"
+                          type="date"
+                          required
+                          value={addEndDate}
+                          onChange={(e) => setAddEndDate(e.target.value)}
+                        />
+                      </div>
+                      <Input
+                        key={`add-${addProjectId}-${addFileKey}`}
+                        label="Contract Document"
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                        required
+                        onChange={(e) => setAddDocument(e.target.files?.[0] || null)}
+                        helperText="PDF, PNG, or JPEG, up to 10 MB."
+                      />
+                      <div className="org-contract-row-actions">
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          size="sm"
+                          isLoading={contractActionBusy === 'add'}
+                          disabled={!addProjectId || !!contractActionBusy}
+                        >
+                          <PlusIcon size={14} /> Add Project &amp; Contract
+                        </Button>
+                      </div>
+                    </form>
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={!!projectToRemove}
+        onClose={() => setProjectToRemove(null)}
+        onConfirm={handleConfirmRemoveProject}
+        title="Remove Project from Organization"
+        description={
+          projectToRemove ? (
+            <div>
+              Remove project <strong>"{projectToRemove.projectName}"</strong> and its contracts from{' '}
+              <strong>"{contractsOrg?.name}"</strong>?
+              <p style={{ marginTop: '6px', fontSize: '12px', color: 'var(--text-muted)' }}>
+                The project itself stays available on the Projects page for other organizations.
+              </p>
+            </div>
+          ) : ''
+        }
+        confirmText="Remove Project"
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={contractActionBusy === `remove:${projectToRemove?.projectId}`}
+      />
 
       <Modal
         isOpen={isCatalogModalOpen}

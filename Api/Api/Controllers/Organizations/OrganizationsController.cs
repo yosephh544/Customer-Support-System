@@ -53,17 +53,32 @@ public class OrganizationsController : ControllerBase
     [HttpPost("with-contract")]
     [HasPermission("Organizations.Create")]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(11 * 1024 * 1024)]
+    [RequestSizeLimit(64 * 1024 * 1024)]
     [ProducesResponseType(typeof(ApiResponse<OrganizationDetailsDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateOrganizationWithContract(
-        [FromForm] CreateOrganizationWithContractDto request,
-        [FromForm] IFormFile contractDocument)
+        [FromForm] CreateOrganizationWithContractDto request)
     {
-        var document = await ContractDocumentReader.ReadAsync(contractDocument);
-        var result = await _organizationService.CreateOrganizationWithContractAsync(request, document);
+        var contracts = new List<ProjectContractRequest>();
+        foreach (var contract in request.Contracts)
+        {
+            if (contract.Document == null)
+            {
+                throw new BadRequestException("Provide a contract document for every selected project.");
+            }
+
+            contracts.Add(new ProjectContractRequest
+            {
+                ProjectId = contract.ProjectId,
+                StartDate = contract.StartDate,
+                EndDate = contract.EndDate,
+                Document = await ContractDocumentReader.ReadAsync(contract.Document)
+            });
+        }
+
+        var result = await _organizationService.CreateOrganizationWithContractAsync(request, contracts);
         return StatusCode(StatusCodes.Status201Created,
-            ApiResponse<OrganizationDetailsDto>.SuccessResult(result, "Organization and contract created successfully.", StatusCodes.Status201Created));
+            ApiResponse<OrganizationDetailsDto>.SuccessResult(result, "Organization and project contracts created successfully.", StatusCodes.Status201Created));
     }
 
     [HttpPut("{id:guid}")]
@@ -77,7 +92,35 @@ public class OrganizationsController : ControllerBase
         return Ok(ApiResponse<OrganizationDetailsDto>.SuccessResult(result, "Organization updated successfully."));
     }
 
-    [HttpPost("{id:guid}/contracts")]
+    [HttpPost("{id:guid}/projects")]
+    [HasPermission("Organizations.Edit")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(11 * 1024 * 1024)]
+    [ProducesResponseType(typeof(ApiResponse<OrganizationDetailsDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> AddOrganizationProject(
+        Guid id,
+        [FromForm] Guid projectId,
+        [FromForm] RenewOrganizationContractDto request,
+        [FromForm] IFormFile contractDocument)
+    {
+        var document = await ContractDocumentReader.ReadAsync(contractDocument);
+        var result = await _organizationService.AddOrganizationProjectAsync(id, projectId, request, document);
+        return StatusCode(StatusCodes.Status201Created,
+            ApiResponse<OrganizationDetailsDto>.SuccessResult(result, "Project and contract added to the organization.", StatusCodes.Status201Created));
+    }
+
+    [HttpDelete("{id:guid}/projects/{projectId:guid}")]
+    [HasPermission("Organizations.Edit")]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RemoveOrganizationProject(Guid id, Guid projectId)
+    {
+        await _organizationService.RemoveOrganizationProjectAsync(id, projectId);
+        return Ok(ApiResponse.SuccessResult("Project and its contracts were removed from the organization."));
+    }
+
+    [HttpPost("{id:guid}/projects/{projectId:guid}/contracts")]
     [HasPermission("Organizations.Edit")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(11 * 1024 * 1024)]
@@ -85,13 +128,14 @@ public class OrganizationsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> RenewContract(
         Guid id,
+        Guid projectId,
         [FromForm] RenewOrganizationContractDto request,
         [FromForm] IFormFile contractDocument)
     {
         var document = await ContractDocumentReader.ReadAsync(contractDocument);
-        var result = await _organizationService.RenewContractAsync(id, request, document);
+        var result = await _organizationService.RenewContractAsync(id, projectId, request, document);
         return StatusCode(StatusCodes.Status201Created,
-            ApiResponse<OrganizationContractDto>.SuccessResult(result, "Organization contract renewed successfully.", StatusCodes.Status201Created));
+            ApiResponse<OrganizationContractDto>.SuccessResult(result, "Project contract renewed successfully.", StatusCodes.Status201Created));
     }
 
     [HttpGet("{id:guid}/contracts/{contractId:guid}/document")]
@@ -105,7 +149,7 @@ public class OrganizationsController : ControllerBase
     }
 
     [HttpGet("service-catalog")]
-    [HasPermission("Organizations.View")]
+    [HasPermission("ServiceCatalog.View")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<ServiceCatalogItemDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetServiceCatalog([FromQuery] bool includeInactive = false)
     {
@@ -114,7 +158,7 @@ public class OrganizationsController : ControllerBase
     }
 
     [HttpPost("service-catalog")]
-    [HasPermission("Organizations.Edit")]
+    [HasPermission("ServiceCatalog.Manage")]
     [ProducesResponseType(typeof(ApiResponse<ServiceCatalogItemDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateServiceCatalogItem([FromBody] CreateServiceCatalogItemDto request)
@@ -125,7 +169,7 @@ public class OrganizationsController : ControllerBase
     }
 
     [HttpPut("service-catalog/{catalogItemId:guid}")]
-    [HasPermission("Organizations.Edit")]
+    [HasPermission("ServiceCatalog.Manage")]
     [ProducesResponseType(typeof(ApiResponse<ServiceCatalogItemDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UpdateServiceCatalogItem(Guid catalogItemId, [FromBody] UpdateServiceCatalogItemDto request)

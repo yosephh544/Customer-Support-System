@@ -128,7 +128,11 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
                 .WithMany(organization => organization.Contracts)
                 .HasForeignKey(contract => contract.OrganizationId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasIndex(contract => new { contract.OrganizationId, contract.Status, contract.EndDate });
+            entity.HasOne(contract => contract.Project)
+                .WithMany(project => project.Contracts)
+                .HasForeignKey(contract => contract.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(contract => new { contract.OrganizationId, contract.ProjectId, contract.Status, contract.EndDate });
         });
 
         // 2. Projects

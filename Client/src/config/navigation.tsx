@@ -4,6 +4,7 @@ import {
   BarChartIcon,
   BuildingIcon,
   DashboardIcon,
+  LayersIcon,
   ProjectIcon,
   SettingsIcon,
   ShieldIcon,
@@ -64,6 +65,15 @@ export function getNavGroups(role: UserRole | null | undefined): NavGroup[] {
             label: 'Commercial & Leads',
             icon: (<TrendingUpIcon size={17} />),
           },
+          ...(role === UserRole.MarketingHead
+            ? [
+                {
+                  id: 'service-catalog',
+                  label: 'Service Catalog',
+                  icon: (<LayersIcon size={17} />),
+                },
+              ]
+            : []),
         ],
       },
       ...(role === UserRole.MarketingHead

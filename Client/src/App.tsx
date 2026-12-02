@@ -30,6 +30,7 @@ import { TicketDeskPage } from './pages/supportAgent/TicketDeskPage';
 import { ExecutiveInsightsPage } from './pages/director/ExecutiveInsightsPage';
 import { DirectorReportsPage, type DirectorReportTab } from './pages/director/DirectorReportsPage';
 import { CommercialPipelinePage } from './pages/commercial/CommercialPipelinePage';
+import { ServiceCatalogPage } from './pages/commercial/ServiceCatalogPage';
 
 // Client Portal Pages
 import { ClientPortalDashboard } from './pages/portal/ClientPortalDashboard';
@@ -322,6 +323,8 @@ const MainApp: React.FC = () => {
       switch (activeTab) {
         case 'team-directory':
           return role === UserRole.MarketingHead ? <UsersPage readOnly /> : <CommercialPipelinePage />;
+        case 'service-catalog':
+          return role === UserRole.MarketingHead ? <ServiceCatalogPage /> : <CommercialPipelinePage />;
         case 'commercial-pipeline':
         default:
           return <CommercialPipelinePage />;

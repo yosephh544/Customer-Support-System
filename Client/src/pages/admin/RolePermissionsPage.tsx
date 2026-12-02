@@ -47,6 +47,13 @@ const matrixData: MatrixSection[] = [
     ],
   },
   {
+    category: 'Service Catalog',
+    permissions: [
+      { name: 'View Service Catalog', id: 'ServiceCatalog.View', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.Sales, UserRole.SocialMedia, UserRole.CustomerRelations] },
+      { name: 'Manage Service Catalog', id: 'ServiceCatalog.Manage', granted: [UserRole.Admin, UserRole.MarketingHead] },
+    ],
+  },
+  {
     category: 'Projects & Modules',
     permissions: [
       { name: 'View Projects & Modules', id: 'Projects.View / Modules.View', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.Sales, UserRole.CustomerRelations, UserRole.SupportHead, UserRole.SupportAgent] },

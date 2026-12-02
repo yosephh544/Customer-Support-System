@@ -439,6 +439,9 @@ namespace Implementation.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("RenewalNoticeSentAt")
                         .HasColumnType("datetime2");
 
@@ -455,7 +458,9 @@ namespace Implementation.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OrganizationId", "Status", "EndDate");
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("OrganizationId", "ProjectId", "Status", "EndDate");
 
                     b.ToTable("OrganizationContracts");
                 });
@@ -1149,7 +1154,15 @@ namespace Implementation.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Infrustructure.Models.Project", "Project")
+                        .WithMany("Contracts")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("Organization");
+
+                    b.Navigation("Project");
                 });
 
             modelBuilder.Entity("Infrustructure.Models.OrganizationProject", b =>
@@ -1408,6 +1421,8 @@ namespace Implementation.Migrations
             modelBuilder.Entity("Infrustructure.Models.Project", b =>
                 {
                     b.Navigation("ContactPersons");
+
+                    b.Navigation("Contracts");
 
                     b.Navigation("ProjectModules");
 

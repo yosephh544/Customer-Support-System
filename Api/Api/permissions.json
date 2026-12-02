@@ -31,6 +31,14 @@
       ]
     },
     {
+      "name": "Service Catalog",
+      "description": "Master catalog of contractable service offerings",
+      "permissions": [
+        { "id": "ServiceCatalog.View", "name": "View Service Catalog", "description": "Can view service catalog offerings" },
+        { "id": "ServiceCatalog.Manage", "name": "Manage Service Catalog", "description": "Can create, update, and retire catalog offerings" }
+      ]
+    },
+    {
       "name": "Projects",
       "description": "Projects and modules under organizations",
       "permissions": [
@@ -138,6 +146,8 @@
       "Organizations.Create",
       "Organizations.Edit",
       "Organizations.Delete",
+      "ServiceCatalog.View",
+      "ServiceCatalog.Manage",
       "Projects.View",
       "Projects.Create",
       "Projects.Edit",
@@ -165,6 +175,7 @@
       "Users.View",
       "Roles.View",
       "Organizations.View",
+      "ServiceCatalog.View",
       "Projects.View",
       "Modules.View",
       "Assignments.View",
@@ -182,6 +193,8 @@
     "MarketingHead": [
       "Users.View",
       "Organizations.View",
+      "ServiceCatalog.View",
+      "ServiceCatalog.Manage",
       "Projects.View",
       "Commercial.View",
       "Commercial.Manage",
@@ -190,17 +203,20 @@
     ],
     "Sales": [
       "Organizations.View",
+      "ServiceCatalog.View",
       "Projects.View",
       "Commercial.View",
       "Commercial.Manage",
       "Commercial.Convert"
     ],
     "SocialMedia": [
+      "ServiceCatalog.View",
       "Commercial.View",
       "Commercial.Manage"
     ],
     "CustomerRelations": [
       "Organizations.View",
+      "ServiceCatalog.View",
       "Projects.View",
       "Commercial.View",
       "Commercial.Manage"

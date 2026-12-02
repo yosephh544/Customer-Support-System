@@ -8,6 +8,9 @@ public class OrganizationContract : BaseEntity
     public Guid OrganizationId { get; set; }
     public Organization Organization { get; set; } = null!;
 
+    public Guid ProjectId { get; set; }
+    public Project Project { get; set; } = null!;
+
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
 

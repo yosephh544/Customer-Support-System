@@ -229,11 +229,6 @@ public class LeadService : ILeadService
             CreatedAt = DateTime.UtcNow
         };
         _context.Organizations.Add(organization);
-        _context.OrganizationContracts.Add(OrganizationContractRules.Create(
-            organization.Id,
-            request.ContractStartDate,
-            request.ContractEndDate,
-            contractDocument));
         _context.OrganizationServiceSubscriptions.AddRange(selectedServiceIds.Select(itemId =>
             new OrganizationServiceSubscription
             {
@@ -275,6 +270,12 @@ public class LeadService : ILeadService
             ProjectId = project.Id,
             AddedAt = DateTime.UtcNow
         });
+        _context.OrganizationContracts.Add(OrganizationContractRules.Create(
+            organization.Id,
+            project.Id,
+            request.ContractStartDate,
+            request.ContractEndDate,
+            contractDocument));
 
         // Link contact person's primary project
         contactPerson.ProjectId = project.Id;

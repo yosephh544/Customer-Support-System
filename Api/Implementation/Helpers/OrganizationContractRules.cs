@@ -57,6 +57,7 @@ public static class OrganizationContractRules
 
     public static OrganizationContract Create(
         Guid organizationId,
+        Guid projectId,
         DateOnly startDate,
         DateOnly endDate,
         ContractDocumentData document) =>
@@ -64,6 +65,7 @@ public static class OrganizationContractRules
         {
             Id = Guid.NewGuid(),
             OrganizationId = organizationId,
+            ProjectId = projectId,
             StartDate = startDate,
             EndDate = endDate,
             DocumentFileName = Path.GetFileName(document.FileName),

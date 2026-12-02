@@ -471,16 +471,18 @@ public class UserService : IUserService
 
     private async Task ValidateOrganizationAsync(Guid organizationId)
     {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var organization = await _dbContext.Organizations
             .AsNoTracking()
             .Where(candidate => candidate.Id == organizationId)
             .Select(candidate => new
             {
                 candidate.IsActive,
-                LatestContract = candidate.Contracts
-                    .OrderByDescending(contract => contract.CreatedAt)
-                    .Select(contract => new { contract.StartDate, contract.EndDate })
-                    .FirstOrDefault()
+                ContractCount = candidate.Contracts.Count,
+                ActiveContractCount = candidate.Contracts.Count(contract =>
+                    contract.StartDate <= today &&
+                    contract.EndDate >= today &&
+                    contract.Status == OrganizationContractStatus.Current)
             })
             .FirstOrDefaultAsync();
 
@@ -493,9 +495,7 @@ public class UserService : IUserService
             throw new BadRequestException("Users cannot be assigned to an inactive organization.");
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        if (organization.LatestContract != null &&
-            (today < organization.LatestContract.StartDate || today > organization.LatestContract.EndDate))
+        if (organization.ContractCount > 0 && organization.ActiveContractCount == 0)
         {
             throw new BadRequestException("Client users can only be assigned to organizations with active contract dates.");
         }
@@ -510,10 +510,18 @@ public class UserService : IUserService
 
         var contract = await _dbContext.OrganizationContracts
             .AsNoTracking()
-            .Where(candidate => candidate.OrganizationId == user.OrganizationId.Value)
-            .OrderByDescending(candidate => candidate.CreatedAt)
+            .Where(candidate =>
+                candidate.OrganizationId == user.OrganizationId.Value &&
+                candidate.Status == OrganizationContractStatus.Current)
+            .OrderBy(candidate => candidate.EndDate)
             .Select(candidate => new { candidate.StartDate, candidate.EndDate })
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync()
+            ?? await _dbContext.OrganizationContracts
+                .AsNoTracking()
+                .Where(candidate => candidate.OrganizationId == user.OrganizationId.Value)
+                .OrderByDescending(candidate => candidate.CreatedAt)
+                .Select(candidate => new { candidate.StartDate, candidate.EndDate })
+                .FirstOrDefaultAsync();
 
         var message = contract == null
             ? "Your client portal account is linked to your organization. Contact support for current contract details."

@@ -33,6 +33,7 @@ public class Project : BaseEntity
 
     // Navigation Properties
     public ICollection<Organization> Organizations { get; set; } = new List<Organization>();
+    public ICollection<OrganizationContract> Contracts { get; set; } = new List<OrganizationContract>();
     public ICollection<ProjectModule> ProjectModules { get; set; } = new List<ProjectModule>();
     public ICollection<ContactPerson> ContactPersons { get; set; } = new List<ContactPerson>();
     public ICollection<SupportAssignment> SupportAssignments { get; set; } = new List<SupportAssignment>();

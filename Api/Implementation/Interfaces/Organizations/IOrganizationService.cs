@@ -7,9 +7,21 @@ public interface IOrganizationService
 {
     Task<PagedResult<OrganizationSummaryDto>> GetOrganizationsAsync(OrganizationFilterRequest filter);
     Task<OrganizationDetailsDto> GetOrganizationByIdAsync(Guid id);
-    Task<OrganizationDetailsDto> CreateOrganizationWithContractAsync(CreateOrganizationWithContractDto dto, ContractDocumentData document);
+    Task<OrganizationDetailsDto> CreateOrganizationWithContractAsync(
+        CreateOrganizationDto dto,
+        IReadOnlyList<ProjectContractRequest> contracts);
     Task<OrganizationDetailsDto> UpdateOrganizationAsync(Guid id, UpdateOrganizationDto dto);
-    Task<OrganizationContractDto> RenewContractAsync(Guid organizationId, RenewOrganizationContractDto dto, ContractDocumentData document);
+    Task<OrganizationDetailsDto> AddOrganizationProjectAsync(
+        Guid organizationId,
+        Guid projectId,
+        RenewOrganizationContractDto dto,
+        ContractDocumentData document);
+    Task RemoveOrganizationProjectAsync(Guid organizationId, Guid projectId);
+    Task<OrganizationContractDto> RenewContractAsync(
+        Guid organizationId,
+        Guid projectId,
+        RenewOrganizationContractDto dto,
+        ContractDocumentData document);
     Task<ContractDocumentDto> GetContractDocumentAsync(Guid organizationId, Guid contractId);
     Task<IReadOnlyList<ServiceCatalogItemDto>> GetServiceCatalogAsync(bool includeInactive = false);
     Task<ServiceCatalogItemDto> CreateServiceCatalogItemAsync(CreateServiceCatalogItemDto dto);
@@ -17,4 +29,3 @@ public interface IOrganizationService
     Task ProcessContractLifecycleAsync();
     Task DeleteOrganizationAsync(Guid id);
 }
-

@@ -73,25 +73,31 @@ public class OrganizationService : IOrganizationService
                 ServiceCatalogItemIds = o.ServiceSubscriptions.Select(subscription => subscription.ServiceCatalogItemId).ToList(),
                 ServiceNames = o.ServiceSubscriptions.Select(subscription => subscription.ServiceCatalogItem.Name).ToList(),
                 CurrentContractId = o.Contracts
-                    .OrderByDescending(contract => contract.CreatedAt)
+                    .OrderByDescending(contract => contract.Status == OrganizationContractStatus.Current ? 1 : 0)
+                    .ThenBy(contract => contract.EndDate)
                     .Select(contract => (Guid?)contract.Id)
                     .FirstOrDefault(),
                 ContractStartDate = o.Contracts
-                    .OrderByDescending(contract => contract.CreatedAt)
+                    .OrderByDescending(contract => contract.Status == OrganizationContractStatus.Current ? 1 : 0)
+                    .ThenBy(contract => contract.EndDate)
                     .Select(contract => (DateOnly?)contract.StartDate)
                     .FirstOrDefault(),
                 ContractEndDate = o.Contracts
-                    .OrderByDescending(contract => contract.CreatedAt)
+                    .OrderByDescending(contract => contract.Status == OrganizationContractStatus.Current ? 1 : 0)
+                    .ThenBy(contract => contract.EndDate)
                     .Select(contract => (DateOnly?)contract.EndDate)
                     .FirstOrDefault(),
                 ContractFileName = o.Contracts
-                    .OrderByDescending(contract => contract.CreatedAt)
+                    .OrderByDescending(contract => contract.Status == OrganizationContractStatus.Current ? 1 : 0)
+                    .ThenBy(contract => contract.EndDate)
                     .Select(contract => contract.DocumentFileName)
                     .FirstOrDefault(),
                 ContractStatus = o.Contracts
-                    .OrderByDescending(contract => contract.CreatedAt)
+                    .OrderByDescending(contract => contract.Status == OrganizationContractStatus.Current ? 1 : 0)
+                    .ThenBy(contract => contract.EndDate)
                     .Select(contract => (OrganizationContractStatus?)contract.Status)
                     .FirstOrDefault(),
+                ContractCount = o.Contracts.Count(contract => contract.Status == OrganizationContractStatus.Current),
                 CreatedAt = o.CreatedAt,
                 UpdatedAt = o.UpdatedAt
             })
@@ -121,19 +127,40 @@ public class OrganizationService : IOrganizationService
             throw new NotFoundException("Organization", id);
         }
 
-        var currentContract = await _dbContext.OrganizationContracts
+        var contracts = await _dbContext.OrganizationContracts
             .AsNoTracking()
             .Where(contract => contract.OrganizationId == id)
             .OrderByDescending(contract => contract.CreatedAt)
-            .Select(contract => new
+            .ToListAsync();
+
+        var contractHistoryByProject = contracts
+            .GroupBy(contract => contract.ProjectId)
+            .ToDictionary(group => group.Key, group => group.ToList());
+
+        var projectContracts = org.Projects
+            .OrderBy(project => project.Name)
+            .Select(project =>
             {
-                contract.Id,
-                contract.StartDate,
-                contract.EndDate,
-                contract.DocumentFileName,
-                contract.Status
+                contractHistoryByProject.TryGetValue(project.Id, out var history);
+                var latest = history?.FirstOrDefault();
+                return new ProjectContractDto
+                {
+                    ProjectId = project.Id,
+                    ProjectName = project.Name,
+                    CurrentContractId = latest?.Id,
+                    StartDate = latest?.StartDate,
+                    EndDate = latest?.EndDate,
+                    DocumentFileName = latest?.DocumentFileName,
+                    Status = latest?.Status
+                };
             })
-            .FirstOrDefaultAsync();
+            .ToList();
+
+        var nearestContract = contracts
+            .Where(contract => contract.Status == OrganizationContractStatus.Current)
+            .OrderBy(contract => contract.EndDate)
+            .FirstOrDefault()
+            ?? contracts.FirstOrDefault();
 
         return new OrganizationDetailsDto
         {
@@ -147,13 +174,15 @@ public class OrganizationService : IOrganizationService
             ProjectIds = org.Projects.Select(project => project.Id).ToList(),
             ServiceCatalogItemIds = org.ServiceSubscriptions.Select(subscription => subscription.ServiceCatalogItemId).ToList(),
             ServiceNames = org.ServiceSubscriptions.Select(subscription => subscription.ServiceCatalogItem.Name).ToList(),
-            CurrentContractId = currentContract?.Id,
-            ContractStartDate = currentContract?.StartDate,
-            ContractEndDate = currentContract?.EndDate,
-            ContractFileName = currentContract?.DocumentFileName,
-            ContractStatus = currentContract?.Status,
+            CurrentContractId = nearestContract?.Id,
+            ContractStartDate = nearestContract?.StartDate,
+            ContractEndDate = nearestContract?.EndDate,
+            ContractFileName = nearestContract?.DocumentFileName,
+            ContractStatus = nearestContract?.Status,
+            ContractCount = contracts.Count(contract => contract.Status == OrganizationContractStatus.Current),
             CreatedAt = org.CreatedAt,
             UpdatedAt = org.UpdatedAt,
+            ProjectContracts = projectContracts,
             Projects = org.Projects.Select(p => new ProjectSummaryDto
             {
                 Id = p.Id,
@@ -174,18 +203,54 @@ public class OrganizationService : IOrganizationService
     }
 
     public async Task<OrganizationDetailsDto> CreateOrganizationWithContractAsync(
-        CreateOrganizationWithContractDto dto,
-        ContractDocumentData document)
+        CreateOrganizationDto dto,
+        IReadOnlyList<ProjectContractRequest> contracts)
     {
-        OrganizationContractRules.ValidateDates(dto.ContractStartDate, dto.ContractEndDate);
-        OrganizationContractRules.ValidateDocument(document);
+        if (contracts == null || contracts.Count == 0)
+        {
+            throw new BadRequestException("Select at least one existing project and provide its contract.");
+        }
+
+        var contractProjectIds = contracts.Select(contract => contract.ProjectId).ToList();
+        if (contractProjectIds.Distinct().Count() != contractProjectIds.Count)
+        {
+            throw new BadRequestException("Each project can only have one contract during registration.");
+        }
+
+        var selectedProjectIds = (dto.ProjectIds ?? new List<Guid>()).Distinct().ToList();
+        if (selectedProjectIds.Count == 0)
+        {
+            selectedProjectIds = contractProjectIds;
+        }
+
+        if (!selectedProjectIds.OrderBy(id => id).SequenceEqual(contractProjectIds.OrderBy(id => id)))
+        {
+            throw new BadRequestException("Every selected project must have exactly one contract.");
+        }
+
+        var existingProjectIds = await _dbContext.Projects
+            .Where(project => selectedProjectIds.Contains(project.Id))
+            .Select(project => project.Id)
+            .ToListAsync();
+        if (existingProjectIds.Count != selectedProjectIds.Count)
+        {
+            throw new BadRequestException("One or more selected projects no longer exist. Create projects first, then register the organization.");
+        }
+
+        foreach (var contract in contracts)
+        {
+            OrganizationContractRules.ValidateDates(contract.StartDate, contract.EndDate);
+            OrganizationContractRules.ValidateDocument(contract.Document);
+        }
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hasActiveCoverage = contracts.Any(contract => contract.StartDate <= today && contract.EndDate >= today);
+
         var organization = new Organization
         {
             Id = Guid.NewGuid(),
             Name = dto.Name.Trim(),
-            IsActive = dto.IsActive && dto.ContractStartDate <= today && dto.ContractEndDate >= today,
+            IsActive = dto.IsActive && hasActiveCoverage,
             Email = dto.Email?.Trim(),
             Phone = dto.Phone?.Trim(),
             Address = dto.Address?.Trim(),
@@ -194,34 +259,47 @@ public class OrganizationService : IOrganizationService
 
         _dbContext.Organizations.Add(organization);
 
-        var newProjects = CreateProjectsFromNames(dto.NewProjectNames);
-        var requestedProjectIds = (dto.ProjectIds ?? new List<Guid>())
-            .Concat(newProjects.Select(project => project.Id))
-            .ToList();
-        await SetProjectLinksAsync(
-            organization.Id,
-            requestedProjectIds,
-            newProjects.Select(project => project.Id).ToHashSet());
+        foreach (var projectId in selectedProjectIds)
+        {
+            _dbContext.OrganizationProjects.Add(new OrganizationProject
+            {
+                OrganizationId = organization.Id,
+                ProjectId = projectId,
+                AddedAt = DateTime.UtcNow
+            });
+        }
+
+        await SyncProjectContactsForOrganizationAsync(organization.Id, selectedProjectIds);
 
         if (dto.ServiceCatalogItemIds is { Count: > 0 })
         {
             await SetServiceSubscriptionsAsync(organization.Id, dto.ServiceCatalogItemIds);
         }
 
-        _dbContext.OrganizationContracts.Add(
-            OrganizationContractRules.Create(organization.Id, dto.ContractStartDate, dto.ContractEndDate, document));
+        foreach (var contract in contracts)
+        {
+            _dbContext.OrganizationContracts.Add(OrganizationContractRules.Create(
+                organization.Id,
+                contract.ProjectId,
+                contract.StartDate,
+                contract.EndDate,
+                contract.Document));
+        }
+
+        var coverageStart = contracts.Min(contract => contract.StartDate);
+        var coverageEnd = contracts.Max(contract => contract.EndDate);
         await AddOrganizationNotificationsAsync(
             organization.Id,
             new[] { UserRole.SupportHead, UserRole.MarketingHead },
-            "New Customer Contract",
-            $"'{organization.Name}' was registered with support coverage from {dto.ContractStartDate:yyyy-MM-dd} to {dto.ContractEndDate:yyyy-MM-dd}.",
+            "New Customer Contracts",
+            $"'{organization.Name}' was registered with {contracts.Count} project contract(s) covering {coverageStart:yyyy-MM-dd} to {coverageEnd:yyyy-MM-dd}.",
             "ContractCreated");
         await _dbContext.SaveChangesAsync();
 
         _logger.LogInformation(
-            "Created organization {OrganizationId} with contract ending {ContractEndDate}.",
+            "Created organization {OrganizationId} with {ContractCount} project contracts.",
             organization.Id,
-            dto.ContractEndDate);
+            contracts.Count);
 
         return await GetOrganizationByIdAsync(organization.Id);
     }
@@ -237,15 +315,14 @@ public class OrganizationService : IOrganizationService
         organization.Name = dto.Name.Trim();
         if (dto.IsActive && !organization.IsActive)
         {
-            var latestContractEndDate = await _dbContext.OrganizationContracts
-                .Where(contract => contract.OrganizationId == id)
-                .OrderByDescending(contract => contract.CreatedAt)
-                .Select(contract => (DateOnly?)contract.EndDate)
-                .FirstOrDefaultAsync();
-            if (latestContractEndDate.HasValue &&
-                latestContractEndDate.Value < DateOnly.FromDateTime(DateTime.UtcNow))
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var hasCurrentCoverage = await _dbContext.OrganizationContracts.AnyAsync(contract =>
+                contract.OrganizationId == id &&
+                contract.Status == OrganizationContractStatus.Current &&
+                contract.EndDate >= today);
+            if (!hasCurrentCoverage)
             {
-                throw new BadRequestException("Renew the expired contract before reactivating this organization.");
+                throw new BadRequestException("Renew the expired project contracts before reactivating this organization.");
             }
         }
         organization.IsActive = dto.IsActive;
@@ -253,27 +330,6 @@ public class OrganizationService : IOrganizationService
         organization.Phone = dto.Phone?.Trim();
         organization.Address = dto.Address?.Trim();
         organization.UpdatedAt = DateTime.UtcNow;
-
-        if (dto.ProjectIds != null || (dto.NewProjectNames != null && dto.NewProjectNames.Count > 0))
-        {
-            var newProjects = CreateProjectsFromNames(dto.NewProjectNames);
-            var requestedProjectIds = dto.ProjectIds;
-            if (requestedProjectIds == null)
-            {
-                requestedProjectIds = await _dbContext.OrganizationProjects
-                    .Where(link => link.OrganizationId == organization.Id)
-                    .Select(link => link.ProjectId)
-                    .ToListAsync();
-            }
-
-            var allProjectIds = requestedProjectIds
-                .Concat(newProjects.Select(project => project.Id))
-                .ToList();
-            await SetProjectLinksAsync(
-                organization.Id,
-                allProjectIds,
-                newProjects.Select(project => project.Id).ToHashSet());
-        }
 
         if (dto.ServiceCatalogItemIds != null)
         {
@@ -287,26 +343,136 @@ public class OrganizationService : IOrganizationService
         return await GetOrganizationByIdAsync(organization.Id);
     }
 
-    public async Task<OrganizationContractDto> RenewContractAsync(
+    public async Task<OrganizationDetailsDto> AddOrganizationProjectAsync(
         Guid organizationId,
+        Guid projectId,
         RenewOrganizationContractDto dto,
         ContractDocumentData document)
     {
         OrganizationContractRules.ValidateDates(dto.ContractStartDate, dto.ContractEndDate);
         OrganizationContractRules.ValidateDocument(document);
 
-        var organization = await _dbContext.Organizations
-            .Include(candidate => candidate.Contracts)
-            .FirstOrDefaultAsync(candidate => candidate.Id == organizationId)
+        var organization = await _dbContext.Organizations.FirstOrDefaultAsync(candidate => candidate.Id == organizationId)
+            ?? throw new NotFoundException("Organization", organizationId);
+        var project = await _dbContext.Projects.AsNoTracking().FirstOrDefaultAsync(candidate => candidate.Id == projectId)
+            ?? throw new NotFoundException("Project", projectId);
+
+        var alreadyLinked = await _dbContext.OrganizationProjects
+            .AnyAsync(link => link.OrganizationId == organizationId && link.ProjectId == projectId);
+        if (alreadyLinked)
+        {
+            throw new BadRequestException("This project is already linked to the organization. Renew its contract instead.");
+        }
+
+        _dbContext.OrganizationProjects.Add(new OrganizationProject
+        {
+            OrganizationId = organizationId,
+            ProjectId = projectId,
+            AddedAt = DateTime.UtcNow
+        });
+        await SyncProjectContactsForOrganizationAsync(organizationId, new[] { projectId });
+
+        _dbContext.OrganizationContracts.Add(OrganizationContractRules.Create(
+            organizationId,
+            projectId,
+            dto.ContractStartDate,
+            dto.ContractEndDate,
+            document));
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (dto.ContractStartDate <= today && dto.ContractEndDate >= today)
+        {
+            organization.IsActive = true;
+        }
+        organization.UpdatedAt = DateTime.UtcNow;
+
+        await AddOrganizationNotificationsAsync(
+            organizationId,
+            new[] { UserRole.SupportHead, UserRole.MarketingHead },
+            "Project Contract Added",
+            $"'{project.Name}' was added to '{organization.Name}' with support coverage from {dto.ContractStartDate:yyyy-MM-dd} to {dto.ContractEndDate:yyyy-MM-dd}.",
+            "ContractCreated");
+        await _dbContext.SaveChangesAsync();
+
+        _logger.LogInformation(
+            "Added project {ProjectId} with a contract to organization {OrganizationId}.",
+            projectId,
+            organizationId);
+
+        return await GetOrganizationByIdAsync(organizationId);
+    }
+
+    public async Task RemoveOrganizationProjectAsync(Guid organizationId, Guid projectId)
+    {
+        var organization = await _dbContext.Organizations.FirstOrDefaultAsync(candidate => candidate.Id == organizationId)
             ?? throw new NotFoundException("Organization", organizationId);
 
-        foreach (var existingContract in organization.Contracts.Where(contract => contract.Status == OrganizationContractStatus.Current))
+        var link = await _dbContext.OrganizationProjects
+            .FirstOrDefaultAsync(candidate => candidate.OrganizationId == organizationId && candidate.ProjectId == projectId)
+            ?? throw new NotFoundException("Organization project", projectId);
+
+        _dbContext.OrganizationProjects.Remove(link);
+
+        var contracts = await _dbContext.OrganizationContracts
+            .Where(contract => contract.OrganizationId == organizationId && contract.ProjectId == projectId)
+            .ToListAsync();
+        _dbContext.OrganizationContracts.RemoveRange(contracts);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hasRemainingCoverage = await _dbContext.OrganizationContracts.AnyAsync(contract =>
+            contract.OrganizationId == organizationId &&
+            contract.ProjectId != projectId &&
+            contract.Status == OrganizationContractStatus.Current &&
+            contract.EndDate >= today);
+        if (!hasRemainingCoverage)
+        {
+            organization.IsActive = false;
+        }
+        organization.UpdatedAt = DateTime.UtcNow;
+
+        await _dbContext.SaveChangesAsync();
+
+        _logger.LogInformation(
+            "Removed project {ProjectId} and its contracts from organization {OrganizationId}.",
+            projectId,
+            organizationId);
+    }
+
+    public async Task<OrganizationContractDto> RenewContractAsync(
+        Guid organizationId,
+        Guid projectId,
+        RenewOrganizationContractDto dto,
+        ContractDocumentData document)
+    {
+        OrganizationContractRules.ValidateDates(dto.ContractStartDate, dto.ContractEndDate);
+        OrganizationContractRules.ValidateDocument(document);
+
+        var organization = await _dbContext.Organizations.FirstOrDefaultAsync(candidate => candidate.Id == organizationId)
+            ?? throw new NotFoundException("Organization", organizationId);
+        var project = await _dbContext.Projects.AsNoTracking().FirstOrDefaultAsync(candidate => candidate.Id == projectId)
+            ?? throw new NotFoundException("Project", projectId);
+
+        var isLinked = await _dbContext.OrganizationProjects
+            .AnyAsync(link => link.OrganizationId == organizationId && link.ProjectId == projectId);
+        if (!isLinked)
+        {
+            throw new BadRequestException("This project is not linked to the organization.");
+        }
+
+        var currentContracts = await _dbContext.OrganizationContracts
+            .Where(contract =>
+                contract.OrganizationId == organizationId &&
+                contract.ProjectId == projectId &&
+                contract.Status == OrganizationContractStatus.Current)
+            .ToListAsync();
+        foreach (var existingContract in currentContracts)
         {
             existingContract.Status = OrganizationContractStatus.Renewed;
         }
 
         var newContract = OrganizationContractRules.Create(
             organizationId,
+            projectId,
             dto.ContractStartDate,
             dto.ContractEndDate,
             document);
@@ -322,19 +488,22 @@ public class OrganizationService : IOrganizationService
         await AddOrganizationNotificationsAsync(
             organizationId,
             new[] { UserRole.SupportHead, UserRole.MarketingHead },
-            "Customer Contract Renewed",
-            $"'{organization.Name}' has new support coverage from {dto.ContractStartDate:yyyy-MM-dd} to {dto.ContractEndDate:yyyy-MM-dd}.",
+            "Project Contract Renewed",
+            $"'{project.Name}' at '{organization.Name}' has new support coverage from {dto.ContractStartDate:yyyy-MM-dd} to {dto.ContractEndDate:yyyy-MM-dd}.",
             "ContractRenewed");
         await _dbContext.SaveChangesAsync();
 
         _logger.LogInformation(
-            "Renewed contract for organization {OrganizationId} through {ContractEndDate}.",
+            "Renewed contract for project {ProjectId} of organization {OrganizationId} through {ContractEndDate}.",
+            projectId,
             organizationId,
             dto.ContractEndDate);
 
         return new OrganizationContractDto
         {
             Id = newContract.Id,
+            ProjectId = projectId,
+            ProjectName = project.Name,
             StartDate = newContract.StartDate,
             EndDate = newContract.EndDate,
             DocumentFileName = newContract.DocumentFileName,
@@ -458,20 +627,47 @@ public class OrganizationService : IOrganizationService
 
         var expiredContracts = await _dbContext.OrganizationContracts
             .Include(contract => contract.Organization)
+            .Include(contract => contract.Project)
             .Where(contract => contract.Status == OrganizationContractStatus.Current && contract.EndDate < today)
             .ToListAsync();
 
         foreach (var contract in expiredContracts)
         {
             contract.Status = OrganizationContractStatus.Expired;
-            contract.Organization.IsActive = false;
             contract.Organization.UpdatedAt = now;
             await AddOrganizationNotificationsAsync(
                 contract.OrganizationId,
                 recipients,
-                "Customer Contract Expired",
-                $"Support coverage for '{contract.Organization.Name}' ended on {contract.EndDate:yyyy-MM-dd}. The organization is now inactive.",
+                "Project Contract Expired",
+                $"Support coverage for '{contract.Project.Name}' at '{contract.Organization.Name}' ended on {contract.EndDate:yyyy-MM-dd}.",
                 "ContractExpired");
+        }
+
+        if (expiredContracts.Count > 0)
+        {
+            var affectedOrganizationIds = expiredContracts
+                .Select(contract => contract.OrganizationId)
+                .Distinct()
+                .ToList();
+            var stillCoveredOrganizationIds = await _dbContext.OrganizationContracts
+                .Where(contract =>
+                    affectedOrganizationIds.Contains(contract.OrganizationId) &&
+                    contract.Status == OrganizationContractStatus.Current &&
+                    contract.EndDate >= today)
+                .Select(contract => contract.OrganizationId)
+                .Distinct()
+                .ToListAsync();
+
+            var organizationsToDeactivate = await _dbContext.Organizations
+                .Where(organization =>
+                    affectedOrganizationIds.Contains(organization.Id) &&
+                    !stillCoveredOrganizationIds.Contains(organization.Id))
+                .ToListAsync();
+            foreach (var organization in organizationsToDeactivate)
+            {
+                organization.IsActive = false;
+                organization.UpdatedAt = now;
+            }
         }
 
         var contractsNeedingNotice = new List<OrganizationContract>();
@@ -480,6 +676,7 @@ public class OrganizationService : IOrganizationService
             var noticeDate = today.AddDays(noticeDays);
             contractsNeedingNotice = await _dbContext.OrganizationContracts
                 .Include(contract => contract.Organization)
+                .Include(contract => contract.Project)
                 .Where(contract =>
                     contract.Status == OrganizationContractStatus.Current &&
                     contract.RenewalNoticeSentAt == null &&
@@ -495,8 +692,8 @@ public class OrganizationService : IOrganizationService
             await AddOrganizationNotificationsAsync(
                 contract.OrganizationId,
                 recipients,
-                "Customer Contract Renewal Decision Needed",
-                $"'{contract.Organization.Name}' support contract ends on {contract.EndDate:yyyy-MM-dd} ({daysRemaining} days remaining). Coordinate renewal or allow coverage to expire.",
+                "Project Contract Renewal Decision Needed",
+                $"'{contract.Project.Name}' at '{contract.Organization.Name}' ends on {contract.EndDate:yyyy-MM-dd} ({daysRemaining} days remaining). Coordinate renewal or allow coverage to expire.",
                 "ContractRenewalDue");
         }
 
@@ -508,82 +705,6 @@ public class OrganizationService : IOrganizationService
                 expiredContracts.Count,
                 contractsNeedingNotice.Count);
         }
-    }
-
-    private List<Project> CreateProjectsFromNames(IEnumerable<string>? projectNames)
-    {
-        var projects = new List<Project>();
-        if (projectNames == null)
-        {
-            return projects;
-        }
-
-        foreach (var rawName in projectNames)
-        {
-            var name = rawName?.Trim();
-            if (string.IsNullOrWhiteSpace(name) ||
-                projects.Any(project => project.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
-            {
-                continue;
-            }
-
-            var project = new Project
-            {
-                Id = Guid.NewGuid(),
-                Name = name,
-                Status = ProjectStatus.Active,
-                CreatedAt = DateTime.UtcNow
-            };
-            _dbContext.Projects.Add(project);
-            projects.Add(project);
-        }
-
-        return projects;
-    }
-
-    private async Task SetProjectLinksAsync(
-        Guid organizationId,
-        IEnumerable<Guid> projectIds,
-        IReadOnlySet<Guid> newlyCreatedProjectIds)
-    {
-        var requestedIds = projectIds.Distinct().ToList();
-        var existingProjectIds = requestedIds.Count == 0
-            ? new List<Guid>()
-            : await _dbContext.Projects
-                .Where(project => requestedIds.Contains(project.Id))
-                .Select(project => project.Id)
-                .ToListAsync();
-
-        var missingIds = requestedIds
-            .Where(id => !newlyCreatedProjectIds.Contains(id) && !existingProjectIds.Contains(id))
-            .ToList();
-        if (missingIds.Count > 0)
-        {
-            throw new BadRequestException("One or more selected projects no longer exist.");
-        }
-
-        var currentLinks = await _dbContext.OrganizationProjects
-            .Where(link => link.OrganizationId == organizationId)
-            .ToListAsync();
-        var currentProjectIds = currentLinks.Select(link => link.ProjectId).ToHashSet();
-
-        _dbContext.OrganizationProjects.RemoveRange(
-            currentLinks.Where(link => !requestedIds.Contains(link.ProjectId)));
-
-        var addedProjectIds = requestedIds.Where(id => !currentProjectIds.Contains(id)).ToList();
-        foreach (var projectId in addedProjectIds)
-        {
-            _dbContext.OrganizationProjects.Add(new OrganizationProject
-            {
-                OrganizationId = organizationId,
-                ProjectId = projectId,
-                AddedAt = DateTime.UtcNow
-            });
-        }
-
-        await SyncProjectContactsForOrganizationAsync(
-            organizationId,
-            addedProjectIds.Where(id => !newlyCreatedProjectIds.Contains(id)).ToList());
     }
 
     private async Task SyncProjectContactsForOrganizationAsync(
@@ -733,7 +854,6 @@ public class OrganizationService : IOrganizationService
     public async Task DeleteOrganizationAsync(Guid id)
     {
         var organization = await _dbContext.Organizations
-            .Include(o => o.Projects)
             .FirstOrDefaultAsync(o => o.Id == id);
 
         if (organization == null)
@@ -741,10 +861,16 @@ public class OrganizationService : IOrganizationService
             throw new NotFoundException("Organization", id);
         }
 
-        if (organization.Projects.Any())
-        {
-            throw new BadRequestException("Cannot delete organization because it has associated projects. Please delete or reassign all projects first.");
-        }
+        // Projects are shared across organizations, so only the links and org-specific contracts are removed.
+        var projectLinks = await _dbContext.OrganizationProjects
+            .Where(link => link.OrganizationId == id)
+            .ToListAsync();
+        _dbContext.OrganizationProjects.RemoveRange(projectLinks);
+
+        var contracts = await _dbContext.OrganizationContracts
+            .Where(contract => contract.OrganizationId == id)
+            .ToListAsync();
+        _dbContext.OrganizationContracts.RemoveRange(contracts);
 
         _dbContext.Organizations.Remove(organization);
         await _dbContext.SaveChangesAsync();

@@ -22,6 +22,7 @@ public class OrganizationSummaryDto
     public DateOnly? ContractEndDate { get; set; }
     public string? ContractFileName { get; set; }
     public OrganizationContractStatus? ContractStatus { get; set; }
+    public int ContractCount { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 }
@@ -52,6 +53,18 @@ public class UpdateServiceCatalogItemDto : CreateServiceCatalogItemDto
 public class OrganizationDetailsDto : OrganizationSummaryDto
 {
     public List<ProjectSummaryDto> Projects { get; set; } = new();
+    public List<ProjectContractDto> ProjectContracts { get; set; } = new();
+}
+
+public class ProjectContractDto
+{
+    public Guid ProjectId { get; set; }
+    public string ProjectName { get; set; } = string.Empty;
+    public Guid? CurrentContractId { get; set; }
+    public DateOnly? StartDate { get; set; }
+    public DateOnly? EndDate { get; set; }
+    public string? DocumentFileName { get; set; }
+    public OrganizationContractStatus? Status { get; set; }
 }
 
 public class CreateOrganizationDto
@@ -74,7 +87,6 @@ public class CreateOrganizationDto
     public string? Address { get; set; }
 
     public List<Guid> ProjectIds { get; set; } = new();
-    public List<string> NewProjectNames { get; set; } = new();
     public List<Guid> ServiceCatalogItemIds { get; set; } = new();
 }
 
@@ -97,19 +109,15 @@ public class UpdateOrganizationDto
     [MaxLength(250)]
     public string? Address { get; set; }
 
-    public List<Guid>? ProjectIds { get; set; }
-    public List<string>? NewProjectNames { get; set; }
     public List<Guid>? ServiceCatalogItemIds { get; set; }
 }
 
-public class CreateOrganizationWithContractDto : CreateOrganizationDto
+public class ProjectContractRequest
 {
-    [Required]
-    public DateOnly ContractStartDate { get; set; }
-
-    [Required]
-    public DateOnly ContractEndDate { get; set; }
-
+    public Guid ProjectId { get; set; }
+    public DateOnly StartDate { get; set; }
+    public DateOnly EndDate { get; set; }
+    public ContractDocumentData Document { get; set; } = new();
 }
 
 public class RenewOrganizationContractDto
@@ -138,6 +146,8 @@ public class ContractDocumentDto : ContractDocumentData
 public class OrganizationContractDto
 {
     public Guid Id { get; set; }
+    public Guid ProjectId { get; set; }
+    public string ProjectName { get; set; } = string.Empty;
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
     public string DocumentFileName { get; set; } = string.Empty;

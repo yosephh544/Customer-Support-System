@@ -16,17 +16,25 @@ export interface UpdateOrganizationInput {
   phone?: string;
   address?: string;
   isActive: boolean;
-  projectIds?: string[];
-  newProjectNames?: string[];
   serviceCatalogItemIds?: string[];
 }
 
+export interface ProjectContractInput {
+  projectId: string;
+  startDate: string;
+  endDate: string;
+  document: File;
+}
+
 export interface CreateOrganizationWithContractInput extends CreateOrganizationInput {
+  contracts: ProjectContractInput[];
+  serviceCatalogItemIds?: string[];
+}
+
+export interface AddOrganizationProjectInput {
+  projectId: string;
   contractStartDate: string;
   contractEndDate: string;
-  projectIds?: string[];
-  newProjectNames?: string[];
-  serviceCatalogItemIds?: string[];
   contractDocument: File;
 }
 
@@ -56,25 +64,38 @@ export const organizationsApi = {
     formData.append('Phone', data.phone || '');
     formData.append('Address', data.address || '');
     formData.append('IsActive', String(data.isActive ?? true));
-    formData.append('ContractStartDate', data.contractStartDate);
-    formData.append('ContractEndDate', data.contractEndDate);
-    (data.projectIds || []).forEach((id) => formData.append('ProjectIds', id));
-    (data.newProjectNames || []).forEach((name) => formData.append('NewProjectNames', name));
+    data.contracts.forEach((contract, index) => {
+      formData.append(`Contracts[${index}].ProjectId`, contract.projectId);
+      formData.append(`Contracts[${index}].StartDate`, contract.startDate);
+      formData.append(`Contracts[${index}].EndDate`, contract.endDate);
+      formData.append(`Contracts[${index}].Document`, contract.document);
+    });
     (data.serviceCatalogItemIds || []).forEach((id) => formData.append('ServiceCatalogItemIds', id));
-    formData.append('ContractDocument', data.contractDocument);
     return api.postForm<Organization>('/organizations/with-contract', formData);
   },
 
   updateOrganization: (id: string, data: UpdateOrganizationInput) =>
     api.put<Organization>(`/organizations/${id}`, data),
 
-  renewContract: (id: string, data: RenewOrganizationContractInput) => {
+  addOrganizationProject: (id: string, data: AddOrganizationProjectInput) => {
+    const formData = new FormData();
+    formData.append('ProjectId', data.projectId);
+    formData.append('ContractStartDate', data.contractStartDate);
+    formData.append('ContractEndDate', data.contractEndDate);
+    formData.append('ContractDocument', data.contractDocument);
+    return api.postForm<Organization>(`/organizations/${id}/projects`, formData);
+  },
+
+  removeOrganizationProject: (id: string, projectId: string) =>
+    api.delete<void>(`/organizations/${id}/projects/${projectId}`),
+
+  renewContract: (id: string, projectId: string, data: RenewOrganizationContractInput) => {
     const formData = new FormData();
     formData.append('ContractStartDate', data.contractStartDate);
     formData.append('ContractEndDate', data.contractEndDate);
     formData.append('ContractDocument', data.contractDocument);
-    return api.postForm<{ id: string; startDate: string; endDate: string; documentFileName: string; status: string }>(
-      `/organizations/${id}/contracts`,
+    return api.postForm<{ id: string; projectId: string; startDate: string; endDate: string; documentFileName: string; status: string }>(
+      `/organizations/${id}/projects/${projectId}/contracts`,
       formData
     );
   },

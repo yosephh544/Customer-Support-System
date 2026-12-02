@@ -15,9 +15,21 @@ export interface Organization {
   contractEndDate?: string;
   contractFileName?: string;
   contractStatus?: string;
+  contractCount: number;
   createdAt: string;
   updatedAt?: string;
   projects?: Project[];
+  projectContracts?: ProjectContract[];
+}
+
+export interface ProjectContract {
+  projectId: string;
+  projectName: string;
+  currentContractId?: string;
+  startDate?: string;
+  endDate?: string;
+  documentFileName?: string;
+  status?: string;
 }
 
 export interface ServiceCatalogItem {
