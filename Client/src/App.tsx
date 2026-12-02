@@ -4,7 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { LoginPage } from './pages/auth/LoginPage';
 import { AppLayout } from './components/layout/AppLayout';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
-import { UserRole } from './types';
+import { UserRole, isMarketingRole } from './types';
 
 // Admin Pages
 import { AdminDashboard } from './pages/admin/AdminDashboard';
@@ -13,7 +13,7 @@ import { UsersPage } from './pages/admin/UsersPage';
 import { RolePermissionsPage } from './pages/admin/RolePermissionsPage';
 import { ConfigurationPage } from './pages/admin/ConfigurationPage';
 
-// Team Lead Pages
+// Support Head Pages
 import { TeamOperationsPage } from './pages/teamLead/TeamOperationsPage';
 import { ProjectsPage } from './pages/teamLead/ProjectsPage';
 import { AssignmentsPage } from './pages/teamLead/AssignmentsPage';
@@ -43,10 +43,11 @@ const MainApp: React.FC = () => {
     const saved = localStorage.getItem('active_tab');
     if (saved) return saved;
     if (role === UserRole.Admin) return 'admin-dashboard';
-    if (role === UserRole.TeamLead) return 'team-operations';
+    if (role === UserRole.SupportHead) return 'team-operations';
     if (role === UserRole.SupportAgent) return 'agent-workspace';
     if (role === UserRole.Director) return 'executive-insights';
-    if (role === UserRole.ClientPortalUser) return 'portal-dashboard';
+    if (role === UserRole.Customer) return 'portal-dashboard';
+    if (isMarketingRole(role)) return 'commercial-pipeline';
     return 'team-operations';
   });
   const [directorReportTab, setDirectorReportTab] = useState<DirectorReportTab>('sla-velocity');
@@ -62,14 +63,16 @@ const MainApp: React.FC = () => {
     if (!saved && role !== null) {
       if (role === UserRole.Admin) {
         handleTabChange('admin-dashboard');
-      } else if (role === UserRole.TeamLead) {
+      } else if (role === UserRole.SupportHead) {
         handleTabChange('team-operations');
       } else if (role === UserRole.SupportAgent) {
         handleTabChange('agent-workspace');
       } else if (role === UserRole.Director) {
         handleTabChange('executive-insights');
-      } else if (role === UserRole.ClientPortalUser) {
+      } else if (role === UserRole.Customer) {
         handleTabChange('portal-dashboard');
+      } else if (isMarketingRole(role)) {
+        handleTabChange('commercial-pipeline');
       }
     }
   }, [role]);
@@ -155,6 +158,10 @@ const MainApp: React.FC = () => {
           );
         case 'organizations':
           return <OrganizationsPage />;
+        case 'projects':
+          return <ProjectsPage />;
+        case 'assignments':
+          return <AssignmentsPage />;
         case 'users':
           return <UsersPage />;
         case 'permissions':
@@ -163,8 +170,6 @@ const MainApp: React.FC = () => {
           return <ConfigurationPage />;
         case 'ticket-desk':
           return <TicketDeskPage />;
-        case 'commercial-pipeline':
-          return <CommercialPipelinePage />;
         case 'commercial-pipeline':
           return <CommercialPipelinePage />;
         default:
@@ -177,8 +182,8 @@ const MainApp: React.FC = () => {
       }
     }
 
-    // Team Lead Role Views
-    if (role === UserRole.TeamLead) {
+    // Support Head Role Views
+    if (role === UserRole.SupportHead) {
       switch (activeTab) {
         case 'team-operations':
         case 'team-workspace':
@@ -190,7 +195,7 @@ const MainApp: React.FC = () => {
             />
           );
         case 'projects':
-          return <ProjectsPage />;
+          return <ProjectsPage readOnly />;
         case 'assignments':
           return <AssignmentsPage />;
         case 'schedule-planner':
@@ -331,8 +336,19 @@ const MainApp: React.FC = () => {
       }
     }
 
-    // Client Portal Representative Views
-    if (role === UserRole.ClientPortalUser) {
+    // Marketing Role Views
+    if (isMarketingRole(role)) {
+      switch (activeTab) {
+        case 'team-directory':
+          return role === UserRole.MarketingHead ? <UsersPage readOnly /> : <CommercialPipelinePage />;
+        case 'commercial-pipeline':
+        default:
+          return <CommercialPipelinePage />;
+      }
+    }
+
+    // Customer Role Views
+    if (role === UserRole.Customer) {
       switch (activeTab) {
         case 'portal-dashboard':
           return (
@@ -363,8 +379,8 @@ const MainApp: React.FC = () => {
       activeTab={activeTab}
       onTabChange={handleTabChange}
       currentViewLabel={getViewLabel()}
-      onPlanWeek={role === UserRole.TeamLead ? () => handleTabChange('schedule-planner') : undefined}
-      onReviewEscalations={role === UserRole.TeamLead ? () => handleTabChange('team-operations') : undefined}
+      onPlanWeek={role === UserRole.SupportHead ? () => handleTabChange('schedule-planner') : undefined}
+      onReviewEscalations={role === UserRole.SupportHead ? () => handleTabChange('team-operations') : undefined}
     >
       {renderContent()}
     </AppLayout>

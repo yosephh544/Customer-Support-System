@@ -44,7 +44,7 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
     try {
       const [campRes, userRes] = await Promise.all([
         campaignsApi.getCampaigns(),
-        usersApi.getUsers({ pageSize: 100 }),
+        usersApi.getUsers({ pageSize: 100, role: 'Sales' }),
       ]);
       setCampaigns(campRes || []);
       setSpecialists(userRes.items || []);

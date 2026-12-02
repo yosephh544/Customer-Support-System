@@ -557,7 +557,7 @@ export const DirectorReportsPage: React.FC<DirectorReportsPageProps> = ({
           bulletPoints: [
             'Automated and manual audits ensure prompt response times and positive client engagement ratings.',
             'Feedback mechanisms provide continuous visibility into customer satisfaction and product stability.',
-            'Critical priority inquiries are prioritized and tracked directly by team leads and specialists.',
+            'Critical priority inquiries are prioritized and tracked directly by support heads and specialists.',
           ],
         },
         {

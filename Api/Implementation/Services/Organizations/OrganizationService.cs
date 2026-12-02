@@ -198,7 +198,7 @@ public class OrganizationService : IOrganizationService
             OrganizationContractRules.Create(organization.Id, dto.ContractStartDate, dto.ContractEndDate, document));
         await AddOrganizationNotificationsAsync(
             organization.Id,
-            new[] { UserRole.TeamLead, UserRole.MarketingLead },
+            new[] { UserRole.SupportHead, UserRole.MarketingHead },
             "New Customer Contract",
             $"'{organization.Name}' was registered with support coverage from {dto.ContractStartDate:yyyy-MM-dd} to {dto.ContractEndDate:yyyy-MM-dd}.",
             "ContractCreated");
@@ -286,7 +286,7 @@ public class OrganizationService : IOrganizationService
 
         await AddOrganizationNotificationsAsync(
             organizationId,
-            new[] { UserRole.TeamLead, UserRole.MarketingLead },
+            new[] { UserRole.SupportHead, UserRole.MarketingHead },
             "Customer Contract Renewed",
             $"'{organization.Name}' has new support coverage from {dto.ContractStartDate:yyyy-MM-dd} to {dto.ContractEndDate:yyyy-MM-dd}.",
             "ContractRenewed");
@@ -417,7 +417,7 @@ public class OrganizationService : IOrganizationService
             contract.Organization.UpdatedAt = now;
             await AddOrganizationNotificationsAsync(
                 contract.OrganizationId,
-                new[] { UserRole.TeamLead, UserRole.MarketingLead },
+                new[] { UserRole.SupportHead, UserRole.MarketingHead },
                 "Customer Contract Expired",
                 $"Support coverage for '{contract.Organization.Name}' ended on {contract.EndDate:yyyy-MM-dd}. The organization is now inactive.",
                 "ContractExpired");
@@ -439,7 +439,7 @@ public class OrganizationService : IOrganizationService
             var daysRemaining = contract.EndDate.DayNumber - today.DayNumber;
             await AddOrganizationNotificationsAsync(
                 contract.OrganizationId,
-                new[] { UserRole.TeamLead, UserRole.MarketingLead },
+                new[] { UserRole.SupportHead, UserRole.MarketingHead },
                 "Customer Contract Renewal Decision Needed",
                 $"'{contract.Organization.Name}' support contract ends on {contract.EndDate:yyyy-MM-dd} ({daysRemaining} days remaining). Coordinate renewal or allow coverage to expire.",
                 "ContractRenewalDue");
@@ -496,7 +496,7 @@ public class OrganizationService : IOrganizationService
         var targetUserIds = await _dbContext.Users
             .AsNoTracking()
             .Where(user => user.IsActive &&
-                ((user.Role == UserRole.ClientPortalUser && user.OrganizationId == organizationId) ||
+                ((user.Role == UserRole.Customer && user.OrganizationId == organizationId) ||
                  roles.Contains(user.Role)))
             .Select(user => user.Id)
             .Distinct()

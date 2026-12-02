@@ -120,7 +120,7 @@ export const ConfigurationPage: React.FC = () => {
           <div>
             <h3 className="config-section-title">Customer Contract Renewals</h3>
             <p className="config-section-description">
-              Notify linked client users, Marketing Leads, and Support Team Leads before a contract ends.
+              Notify linked customer users, Marketing Heads, and Support Heads before a contract ends.
               Expired contracts automatically deactivate the organization and stop new support.
             </p>
           </div>
@@ -171,7 +171,7 @@ export const ConfigurationPage: React.FC = () => {
               <h3 className="config-section-title">Touchpoint Scheduling</h3>
               <p className="config-section-description">
                 Controls how many customer touchpoints the auto-generator creates for each agent every
-                day. Team leads can tune the target per agent, within the maximum allowance set here.
+                day. Support heads can tune the target per agent, within the maximum allowance set here.
               </p>
             </div>
           </div>
@@ -185,7 +185,7 @@ export const ConfigurationPage: React.FC = () => {
               required
               value={defaultTarget}
               onChange={(e) => setDefaultTarget(e.target.value)}
-              helperText="Applied when a team lead assigns an agent without choosing a number."
+              helperText="Applied when a support head assigns an agent without choosing a number."
               disabled={isLoading || isSaving}
             />
             <Input

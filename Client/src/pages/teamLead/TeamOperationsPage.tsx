@@ -171,7 +171,7 @@ export const TeamOperationsPage: React.FC<TeamOperationsPageProps> = ({
       fileName: `Team_Shift_Report_${dateStr}.pdf`,
       title: `Team Operations Shift Execution Report (${cycleLabel})`,
       subtitle: 'Real-time Weekly Schedule Execution, Workforce Capacity & Touchpoints Progress',
-      authorOrRole: 'Team Lead Operations',
+      authorOrRole: 'Support Head Operations',
       kpis: [
         { label: 'Weekly Completion', value: `${completionRate}%`, color: 'success' },
         { label: 'Resolved Touchpoints', value: `${completed} / ${totalPlanned}`, color: 'primary' },

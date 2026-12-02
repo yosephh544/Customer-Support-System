@@ -167,8 +167,8 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
       return;
     }
 
-    if (role === UserRole.ClientPortalUser && !organizationId) {
-      setFormError({ message: 'Select an organization for a client portal user.' });
+    if (role === UserRole.Customer && !organizationId) {
+      setFormError({ message: 'Select an organization for a customer user.' });
       return;
     }
 
@@ -280,8 +280,8 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
       return;
     }
 
-    if (editRole === UserRole.ClientPortalUser && !editOrganizationId) {
-      setEditFormError({ message: 'Select an organization for a client portal user.' });
+    if (editRole === UserRole.Customer && !editOrganizationId) {
+      setEditFormError({ message: 'Select an organization for a customer user.' });
       return;
     }
 
@@ -436,14 +436,14 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
     switch (roleEnum) {
       case UserRole.Admin:
         return <Badge variant="danger">{UserRoleLabels[UserRole.Admin]}</Badge>;
-      case UserRole.TeamLead:
-        return <Badge variant="primary">{UserRoleLabels[UserRole.TeamLead]}</Badge>;
+      case UserRole.SupportHead:
+        return <Badge variant="primary">{UserRoleLabels[UserRole.SupportHead]}</Badge>;
       case UserRole.Director:
         return <Badge variant="purple">{UserRoleLabels[UserRole.Director]}</Badge>;
-      case UserRole.ClientPortalUser:
-        return <Badge variant="primary">{UserRoleLabels[UserRole.ClientPortalUser]}</Badge>;
-      case UserRole.MarketingLead:
-        return <Badge variant="purple">{UserRoleLabels[UserRole.MarketingLead]}</Badge>;
+      case UserRole.Customer:
+        return <Badge variant="primary">{UserRoleLabels[UserRole.Customer]}</Badge>;
+      case UserRole.MarketingHead:
+        return <Badge variant="purple">{UserRoleLabels[UserRole.MarketingHead]}</Badge>;
       case UserRole.SocialMedia:
       case UserRole.Sales:
       case UserRole.CustomerRelations:
@@ -766,10 +766,10 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
               }}
               options={USER_ROLE_OPTIONS}
             />
-            {role === UserRole.ClientPortalUser && (
+            {role === UserRole.Customer && (
               <div className="user-form-full">
                 <Select
-                  label="Client Organization"
+                  label="Customer Organization"
                   required
                   value={organizationId}
                   onChange={(e) => setOrganizationId(e.target.value)}
@@ -893,11 +893,11 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
                 options={USER_ROLE_OPTIONS}
               />
             </div>
-            {(editRole === UserRole.ClientPortalUser || !!editingUser?.organizationId) && (
+            {(editRole === UserRole.Customer || !!editingUser?.organizationId) && (
               <div className="user-form-full">
                 <Select
-                  label="Client Organization"
-                  required={editRole === UserRole.ClientPortalUser}
+                  label="Customer Organization"
+                  required={editRole === UserRole.Customer}
                   value={editOrganizationId}
                   onChange={(e) => setEditOrganizationId(e.target.value)}
                   options={organizations
@@ -906,7 +906,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
                       value: organization.id,
                       label: organization.isActive ? organization.name : `${organization.name} (Inactive)`,
                     }))}
-                  placeholder={editRole === UserRole.ClientPortalUser ? 'Select an organization' : 'No organization'}
+                  placeholder={editRole === UserRole.Customer ? 'Select an organization' : 'No organization'}
                 />
               </div>
             )}

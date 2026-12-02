@@ -138,6 +138,18 @@
       "Organizations.Create",
       "Organizations.Edit",
       "Organizations.Delete",
+      "Projects.View",
+      "Projects.Create",
+      "Projects.Edit",
+      "Projects.Delete",
+      "Modules.View",
+      "Modules.Create",
+      "Modules.Edit",
+      "Modules.Delete",
+      "Assignments.View",
+      "Assignments.Manage",
+      "Reports.View",
+      "Reports.Export",
       "Configuration.View",
       "Configuration.Manage",
       "Tickets.View",
@@ -167,17 +179,37 @@
       "Commercial.Manage",
       "Commercial.Convert"
     ],
-    "TeamLead": [
+    "MarketingHead": [
       "Users.View",
       "Organizations.View",
       "Projects.View",
-      "Projects.Create",
-      "Projects.Edit",
-      "Projects.Delete",
+      "Commercial.View",
+      "Commercial.Manage",
+      "Commercial.Convert",
+      "Reports.View"
+    ],
+    "Sales": [
+      "Organizations.View",
+      "Projects.View",
+      "Commercial.View",
+      "Commercial.Manage",
+      "Commercial.Convert"
+    ],
+    "SocialMedia": [
+      "Commercial.View",
+      "Commercial.Manage"
+    ],
+    "CustomerRelations": [
+      "Organizations.View",
+      "Projects.View",
+      "Commercial.View",
+      "Commercial.Manage"
+    ],
+    "SupportHead": [
+      "Users.View",
+      "Organizations.View",
+      "Projects.View",
       "Modules.View",
-      "Modules.Create",
-      "Modules.Edit",
-      "Modules.Delete",
       "Assignments.View",
       "Assignments.Manage",
       "Schedules.View",
@@ -208,7 +240,7 @@
       "Tickets.Edit",
       "Tickets.Resolve"
     ],
-    "ClientPortalUser": [
+    "Customer": [
       "Portal.Access",
       "Portal.Tickets.View",
       "Portal.Tickets.Create",

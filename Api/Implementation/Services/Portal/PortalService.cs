@@ -135,7 +135,7 @@ public class PortalService : IPortalService
         try
         {
             await _notificationService.CreateNotificationForRoleAsync(
-                UserRole.TeamLead,
+                UserRole.SupportHead,
                 "New Client Portal Ticket",
                 $"Client logged ticket {ticket.TicketNumber} ({ticket.Priority}): '{ticket.Title}'",
                 "ClientTicketSubmitted");
@@ -216,11 +216,16 @@ public class PortalService : IPortalService
         _context.PortalServiceRequests.Add(serviceRequest);
         await _context.SaveChangesAsync();
 
-        // Notify Director / Commercial team of client expansion interest
+        // Notify leadership and the marketing team of client expansion interest
         try
         {
             await _notificationService.CreateNotificationForRoleAsync(
                 UserRole.Director,
+                "Customer Service Expansion Request",
+                $"Client '{project.Name}' requested {request.RequestType}: '{request.Title}'",
+                "ClientExpansionRequest");
+            await _notificationService.CreateNotificationForRoleAsync(
+                UserRole.MarketingHead,
                 "Customer Service Expansion Request",
                 $"Client '{project.Name}' requested {request.RequestType}: '{request.Title}'",
                 "ClientExpansionRequest");

@@ -5,7 +5,7 @@ import { Button } from '../common/Button';
 import { Modal } from '../common/Modal';
 import { Input } from '../common/Input';
 import { usersApi } from '../../api/usersApi';
-import { UserRole, UserRoleLabels, getRoleLabel } from '../../types';
+import { UserRole, UserRoleLabels, getRoleLabel, isMarketingRole } from '../../types';
 import {
   BellIcon,
   SunIcon,
@@ -242,15 +242,20 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const getSectionCategory = () => {
+    if (isMarketingRole(role)) {
+      return 'Marketing';
+    }
     switch (role) {
       case UserRole.Admin:
         return 'Administration';
-      case UserRole.TeamLead:
-        return 'Operations';
+      case UserRole.SupportHead:
+        return 'Support Operations';
       case UserRole.SupportAgent:
         return 'Specialist Portal';
       case UserRole.Director:
         return 'Executive Oversight';
+      case UserRole.Customer:
+        return 'Customer Portal';
       default:
         return 'Workspace';
     }
@@ -260,8 +265,8 @@ export const Header: React.FC<HeaderProps> = ({
     switch (role) {
       case UserRole.Admin:
         return UserRoleLabels[UserRole.Admin];
-      case UserRole.TeamLead:
-        return UserRoleLabels[UserRole.TeamLead];
+      case UserRole.SupportHead:
+        return UserRoleLabels[UserRole.SupportHead];
       case UserRole.SupportAgent:
         return 'Support Specialist';
       case UserRole.Director:

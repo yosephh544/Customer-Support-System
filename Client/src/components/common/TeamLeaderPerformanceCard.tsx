@@ -39,13 +39,13 @@ export const TeamLeaderPerformanceCard: React.FC<TeamLeaderPerformanceCardProps>
       <div className="card-header-with-action flex-wrap gap-2 mb-3">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="card-title">Team Leader Operational Oversight & Governance</h3>
+            <h3 className="card-title">Support Head Operational Oversight & Governance</h3>
             <Badge variant="purple" size="sm">
               <ShieldIcon size={12} /> {leads.length} Lead Operations
             </Badge>
           </div>
           <p className="card-subtitle">
-            Executive oversight of Team Leader schedule delivery, specialist resource allocation, and team execution SLA
+            Executive oversight of Support Head schedule delivery, specialist resource allocation, and team execution SLA
           </p>
         </div>
 
@@ -61,14 +61,14 @@ export const TeamLeaderPerformanceCard: React.FC<TeamLeaderPerformanceCardProps>
       {leads.length === 0 ? (
         <div className="p-6 text-center text-muted">
           <UserIcon size={24} className="mx-auto mb-2 opacity-50" />
-          <div className="text-sm font-semibold text-dark">No Team Leader Account Found</div>
+          <div className="text-sm font-semibold text-dark">No Support Head Account Found</div>
           <p className="text-xs text-muted mt-1">
-            Assign the Team Lead role in User Directory to view leadership operational metrics.
+            Assign the Support Head role in User Directory to view leadership operational metrics.
           </p>
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Team Leaders Profiles Grid */}
+          {/* Support Heads Profiles Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {leads.map((tl) => (
               <div
@@ -95,7 +95,7 @@ export const TeamLeaderPerformanceCard: React.FC<TeamLeaderPerformanceCardProps>
                         {(tl.fullName || tl.userName || 'U').charAt(0).toUpperCase()}
                       </div>
                       <div>
-                        <div className="font-bold text-dark text-sm">{tl.fullName || tl.userName || 'Team Lead'}</div>
+                        <div className="font-bold text-dark text-sm">{tl.fullName || tl.userName || 'Support Head'}</div>
                         <div className="text-xs text-muted font-mono">{tl.email || (tl.userName ? `@${tl.userName}` : '—')}</div>
                       </div>
                     </div>

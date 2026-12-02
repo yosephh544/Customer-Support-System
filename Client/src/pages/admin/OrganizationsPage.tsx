@@ -684,7 +684,7 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
             <div>
               <h3 className="config-section-title">Support Contract</h3>
               <p className="config-section-description">
-                Renewal notices go to linked client portal users, Marketing Leads, and Support Team Leads.
+                Renewal notices go to linked customer users, Marketing Heads, and Support Heads.
                 Support access ends automatically when the contract expires.
               </p>
             </div>

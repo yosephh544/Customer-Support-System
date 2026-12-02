@@ -237,9 +237,9 @@ public class UserService : IUserService
             await _permissionService.SetUserDirectPermissionsAsync(user.Id, decryptedPermissions);
         }
 
-        if (user.Role == UserRole.ClientPortalUser)
+        if (user.Role == UserRole.Customer)
         {
-            await NotifyClientPortalUserOfContractAsync(user);
+            await NotifyCustomerOfContractAsync(user);
         }
 
         _logger.LogInformation("User '{Email}' ({UserId}) created successfully with role: {Role}.", user.Email, user.Id, user.Role);
@@ -261,9 +261,9 @@ public class UserService : IUserService
 
         var assignedRole = request.Role ?? user.Role;
         var organizationId = request.OrganizationIdSpecified ? request.OrganizationId : user.OrganizationId;
-        if (assignedRole == UserRole.ClientPortalUser && !organizationId.HasValue)
+        if (assignedRole == UserRole.Customer && !organizationId.HasValue)
         {
-            throw new BadRequestException("Client portal users must be assigned to an organization.");
+            throw new BadRequestException("Customer users must be assigned to an organization.");
         }
         if (request.OrganizationIdSpecified &&
             organizationId.HasValue &&
@@ -272,8 +272,8 @@ public class UserService : IUserService
             await ValidateOrganizationAsync(organizationId.Value);
         }
         else if (request.Role.HasValue &&
-                 assignedRole == UserRole.ClientPortalUser &&
-                 user.Role != UserRole.ClientPortalUser)
+                 assignedRole == UserRole.Customer &&
+                 user.Role != UserRole.Customer)
         {
             await ValidateOrganizationAsync(organizationId!.Value);
         }
@@ -370,10 +370,10 @@ public class UserService : IUserService
             }
         }
 
-        if (user.Role == UserRole.ClientPortalUser &&
+        if (user.Role == UserRole.Customer &&
             (originalRole != user.Role || originalOrganizationId != user.OrganizationId))
         {
-            await NotifyClientPortalUserOfContractAsync(user);
+            await NotifyCustomerOfContractAsync(user);
         }
 
         _logger.LogInformation("User '{UserId}' profile updated successfully.", user.Id);
@@ -434,11 +434,11 @@ public class UserService : IUserService
             throw new BadRequestException($"Invalid role specified. Allowed roles: {string.Join(", ", AppRoles.All)}.");
         }
 
-        if (newRole == UserRole.ClientPortalUser)
+        if (newRole == UserRole.Customer)
         {
             if (!user.OrganizationId.HasValue)
             {
-                throw new BadRequestException("Client portal users must be assigned to an organization.");
+                throw new BadRequestException("Customer users must be assigned to an organization.");
             }
             await ValidateOrganizationAsync(user.OrganizationId.Value);
         }
@@ -458,9 +458,9 @@ public class UserService : IUserService
 
     private async Task ValidateOrganizationAssignmentAsync(Guid? organizationId, UserRole role)
     {
-        if (role == UserRole.ClientPortalUser && !organizationId.HasValue)
+        if (role == UserRole.Customer && !organizationId.HasValue)
         {
-            throw new BadRequestException("Client portal users must be assigned to an organization.");
+            throw new BadRequestException("Customer users must be assigned to an organization.");
         }
 
         if (organizationId.HasValue)
@@ -501,7 +501,7 @@ public class UserService : IUserService
         }
     }
 
-    private async Task NotifyClientPortalUserOfContractAsync(ApplicationUser user)
+    private async Task NotifyCustomerOfContractAsync(ApplicationUser user)
     {
         if (!user.OrganizationId.HasValue)
         {

@@ -63,21 +63,34 @@ export const AdminPulseDashboard: React.FC<AdminPulseDashboardProps> = ({
       0
     );
 
-    const roleCounts = {
-      [UserRole.SupportAgent]: 0,
-      [UserRole.TeamLead]: 0,
-      [UserRole.Director]: 0,
+    const roleCounts: Record<UserRole, number> = {
       [UserRole.Admin]: 0,
-    } as Record<UserRole, number>;
+      [UserRole.Director]: 0,
+      [UserRole.SupportHead]: 0,
+      [UserRole.SupportAgent]: 0,
+      [UserRole.Customer]: 0,
+      [UserRole.MarketingHead]: 0,
+      [UserRole.SocialMedia]: 0,
+      [UserRole.Sales]: 0,
+      [UserRole.CustomerRelations]: 0,
+    };
 
     users.forEach((user) => {
       roleCounts[toUserRole(user.role)] += 1;
     });
 
+    const marketingTeamCount =
+      roleCounts[UserRole.MarketingHead] +
+      roleCounts[UserRole.Sales] +
+      roleCounts[UserRole.SocialMedia] +
+      roleCounts[UserRole.CustomerRelations];
+
     const months = buildMonthBuckets(users, organizations);
     const roleSegments = [
       { label: 'Support agents', value: roleCounts[UserRole.SupportAgent], color: '#4F46E5' },
-      { label: 'Team leads', value: roleCounts[UserRole.TeamLead], color: '#06B6D4' },
+      { label: 'Support heads', value: roleCounts[UserRole.SupportHead], color: '#06B6D4' },
+      { label: 'Marketing team', value: marketingTeamCount, color: '#EC4899' },
+      { label: 'Customers', value: roleCounts[UserRole.Customer], color: '#10B981' },
       { label: 'Directors', value: roleCounts[UserRole.Director], color: '#8B5CF6' },
       { label: 'Administrators', value: roleCounts[UserRole.Admin], color: '#F59E0B' },
     ];

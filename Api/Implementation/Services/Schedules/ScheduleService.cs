@@ -924,7 +924,7 @@ public class ScheduleService : IScheduleService
                 var reason = !string.IsNullOrWhiteSpace(dto.Notes) ? dto.Notes.Trim() : "No reason provided";
 
                 await _notificationService.CreateNotificationForRoleAsync(
-                    UserRole.TeamLead,
+                    UserRole.SupportHead,
                     "Customer Touchpoint Incomplete / Skipped",
                     $"Specialist {agentName} marked touchpoint for '{orgName}' ({projName}) as Skipped. Notes: {reason}",
                     "TaskIncomplete",

@@ -203,7 +203,7 @@ export const TeamLeadReportsPage: React.FC = () => {
         fileName: `TeamLead_Touchpoints_${cycleLabel}_${dateStr}.pdf`,
         title: `Operational Touchpoints Delivery Dossier (${cycleLabel})`,
         subtitle: 'Customer Engagement Audit, Execution Status & Blocker Analysis',
-        authorOrRole: 'Team Lead Operations',
+        authorOrRole: 'Support Head Operations',
         kpis,
         sections: [
           {
@@ -229,7 +229,7 @@ export const TeamLeadReportsPage: React.FC = () => {
         fileName: `TeamLead_Specialist_Matrix_${cycleLabel}_${dateStr}.pdf`,
         title: `Specialist Execution Velocity & Performance Matrix (${cycleLabel})`,
         subtitle: 'Assigned Touchpoints Breakdown and Individual SLA Adherence Rates',
-        authorOrRole: 'Team Lead Operations',
+        authorOrRole: 'Support Head Operations',
         kpis,
         sections: [
           {
@@ -261,7 +261,7 @@ export const TeamLeadReportsPage: React.FC = () => {
         fileName: `TeamLead_Operating_Cycles_${dateStr}.pdf`,
         title: 'Team Operational Cycles & Historical Velocity Report',
         subtitle: 'Weekly Schedule Execution Performance & Delivery Completion Rates',
-        authorOrRole: 'Team Lead Operations',
+        authorOrRole: 'Support Head Operations',
         kpis,
         sections: [
           {
@@ -283,7 +283,7 @@ export const TeamLeadReportsPage: React.FC = () => {
       fileName: `TeamLead_Shift_Deck_${dateStr}.pptx`,
       title: 'Support Team Operations & Shift Execution Review',
       subtitle: `Weekly Operational Performance & Touchpoints Status (${cycleLabel})`,
-      company: 'Customer Support Team Lead Operations',
+      company: 'Customer Support Support Operations',
       date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
       slides: [
         {

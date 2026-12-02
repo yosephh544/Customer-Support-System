@@ -184,11 +184,11 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
                   <div
                     key={msg.id}
                     style={{
-                      background: msg.senderRole === 'ClientPortalUser' ? '#f0fdf4' : '#f8fafc',
-                      border: `1px solid ${msg.senderRole === 'ClientPortalUser' ? '#bbf7d0' : '#e2e8f0'}`,
+                      background: msg.senderRole === 'Customer' ? '#f0fdf4' : '#f8fafc',
+                      border: `1px solid ${msg.senderRole === 'Customer' ? '#bbf7d0' : '#e2e8f0'}`,
                       borderRadius: '0.5rem',
                       padding: '0.75rem 1rem',
-                      alignSelf: msg.senderRole === 'ClientPortalUser' ? 'flex-end' : 'flex-start',
+                      alignSelf: msg.senderRole === 'Customer' ? 'flex-end' : 'flex-start',
                       maxWidth: '85%',
                     }}
                   >
@@ -196,7 +196,7 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
                       <span style={{ fontWeight: 600, fontSize: '0.825rem', color: '#0f172a' }}>
                         {msg.senderName || 'Representative'}
                         <span style={{ fontWeight: 400, color: '#64748b', marginLeft: '0.35rem', fontSize: '0.75rem' }}>
-                          ({msg.senderRole === 'ClientPortalUser' ? 'Your Team' : 'DAFTECH Support'})
+                          ({msg.senderRole === 'Customer' ? 'Your Team' : 'DAFTECH Support'})
                         </span>
                       </span>
                       <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>

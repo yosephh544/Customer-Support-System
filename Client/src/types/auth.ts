@@ -1,14 +1,14 @@
 /**
- * UserRole enum aligned directly with backend Infrustructure.Enums.UserRole:
- * User role values mirror Infrustructure.Enums.UserRole.
+ * UserRole enum aligned directly with backend Infrustructure.Enums.UserRole.
+ * Numeric values are stable and must match the backend enum.
  */
 export enum UserRole {
   Admin = 1,
   Director = 2,
-  TeamLead = 3,
+  SupportHead = 3,
   SupportAgent = 4,
-  ClientPortalUser = 5,
-  MarketingLead = 6,
+  Customer = 5,
+  MarketingHead = 6,
   SocialMedia = 7,
   Sales = 8,
   CustomerRelations = 9,
@@ -17,41 +17,42 @@ export enum UserRole {
 export const UserRoleNames: Record<UserRole, string> = {
   [UserRole.Admin]: 'Admin',
   [UserRole.Director]: 'Director',
-  [UserRole.TeamLead]: 'TeamLead',
+  [UserRole.SupportHead]: 'SupportHead',
   [UserRole.SupportAgent]: 'SupportAgent',
-  [UserRole.ClientPortalUser]: 'ClientPortalUser',
-  [UserRole.MarketingLead]: 'MarketingLead',
+  [UserRole.Customer]: 'Customer',
+  [UserRole.MarketingHead]: 'MarketingHead',
   [UserRole.SocialMedia]: 'SocialMedia',
   [UserRole.Sales]: 'Sales',
   [UserRole.CustomerRelations]: 'CustomerRelations',
 };
 
 export const UserRoleLabels: Record<UserRole, string> = {
-  [UserRole.Admin]: 'Administrator',
+  [UserRole.Admin]: 'System Administrator',
   [UserRole.Director]: 'Executive Director',
-  [UserRole.TeamLead]: 'Team Lead',
+  [UserRole.SupportHead]: 'Support Head',
   [UserRole.SupportAgent]: 'Support Agent',
-  [UserRole.ClientPortalUser]: 'Client Representative',
-  [UserRole.MarketingLead]: 'Marketing Team Lead',
+  [UserRole.Customer]: 'Customer',
+  [UserRole.MarketingHead]: 'Marketing Head',
   [UserRole.SocialMedia]: 'Social Media',
   [UserRole.Sales]: 'Sales',
   [UserRole.CustomerRelations]: 'Customer Relations',
 };
 
 export const USER_ROLE_OPTIONS = [
-  { value: UserRole.SupportAgent, label: UserRoleLabels[UserRole.SupportAgent] },
-  { value: UserRole.TeamLead, label: UserRoleLabels[UserRole.TeamLead] },
-  { value: UserRole.Director, label: UserRoleLabels[UserRole.Director] },
   { value: UserRole.Admin, label: UserRoleLabels[UserRole.Admin] },
-  { value: UserRole.ClientPortalUser, label: UserRoleLabels[UserRole.ClientPortalUser] },
-  { value: UserRole.MarketingLead, label: UserRoleLabels[UserRole.MarketingLead] },
-  { value: UserRole.SocialMedia, label: UserRoleLabels[UserRole.SocialMedia] },
+  { value: UserRole.Director, label: UserRoleLabels[UserRole.Director] },
+  { value: UserRole.MarketingHead, label: UserRoleLabels[UserRole.MarketingHead] },
   { value: UserRole.Sales, label: UserRoleLabels[UserRole.Sales] },
+  { value: UserRole.SocialMedia, label: UserRoleLabels[UserRole.SocialMedia] },
   { value: UserRole.CustomerRelations, label: UserRoleLabels[UserRole.CustomerRelations] },
+  { value: UserRole.SupportHead, label: UserRoleLabels[UserRole.SupportHead] },
+  { value: UserRole.SupportAgent, label: UserRoleLabels[UserRole.SupportAgent] },
+  { value: UserRole.Customer, label: UserRoleLabels[UserRole.Customer] },
 ];
 
 /**
  * Normalizes any role representation (numeric integer enum or string name) to the UserRole enum.
+ * Legacy names are kept so existing sessions and stored values keep working after the rename.
  */
 export function toUserRole(val: unknown): UserRole {
   if (typeof val === 'number' && val in UserRole) {
@@ -63,12 +64,12 @@ export function toUserRole(val: unknown): UserRole {
       return num as UserRole;
     }
     const clean = val.trim().toLowerCase();
-    if (clean === 'admin') return UserRole.Admin;
+    if (clean === 'admin' || clean === 'systemadmin' || clean === 'system admin') return UserRole.Admin;
     if (clean === 'director') return UserRole.Director;
-    if (clean === 'teamlead' || clean === 'team lead') return UserRole.TeamLead;
+    if (clean === 'supporthead' || clean === 'support head' || clean === 'teamlead' || clean === 'team lead') return UserRole.SupportHead;
     if (clean === 'supportagent' || clean === 'support agent') return UserRole.SupportAgent;
-    if (clean === 'clientportaluser' || clean === 'client' || clean === 'client portal user') return UserRole.ClientPortalUser;
-    if (clean === 'marketinglead' || clean === 'marketing lead' || clean === 'marketing team lead') return UserRole.MarketingLead;
+    if (clean === 'customer' || clean === 'client' || clean === 'clientportaluser' || clean === 'client portal user') return UserRole.Customer;
+    if (clean === 'marketinghead' || clean === 'marketing head' || clean === 'marketinglead' || clean === 'marketing lead' || clean === 'marketing team lead') return UserRole.MarketingHead;
     if (clean === 'socialmedia' || clean === 'social media') return UserRole.SocialMedia;
     if (clean === 'sales') return UserRole.Sales;
     if (clean === 'customerrelations' || clean === 'customer relations') return UserRole.CustomerRelations;
@@ -77,7 +78,7 @@ export function toUserRole(val: unknown): UserRole {
 }
 
 /**
- * Returns program name string (e.g. 'Admin', 'TeamLead', 'SupportAgent')
+ * Returns program name string (e.g. 'Admin', 'SupportHead', 'Customer')
  */
 export function getRoleName(val: unknown): string {
   const roleEnum = toUserRole(val);
@@ -85,11 +86,22 @@ export function getRoleName(val: unknown): string {
 }
 
 /**
- * Returns user-friendly display label (e.g. 'Administrator', 'Team Lead')
+ * Returns user-friendly display label (e.g. 'System Administrator', 'Support Head')
  */
 export function getRoleLabel(val: unknown): string {
   const roleEnum = toUserRole(val);
   return UserRoleLabels[roleEnum] || 'Support Agent';
+}
+
+export const MARKETING_ROLES = [
+  UserRole.MarketingHead,
+  UserRole.Sales,
+  UserRole.SocialMedia,
+  UserRole.CustomerRelations,
+] as const;
+
+export function isMarketingRole(role: UserRole | null | undefined): boolean {
+  return role !== null && role !== undefined && MARKETING_ROLES.includes(role as (typeof MARKETING_ROLES)[number]);
 }
 
 export interface UserProfile {

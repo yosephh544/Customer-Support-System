@@ -284,7 +284,7 @@ export const AssignmentsPage: React.FC<AssignmentsPageProps> = ({ readOnly = fal
       header: 'ASSIGNED BY',
       render: (a) => (
         <span className="text-xs text-muted">
-          {a.assignedByName || 'Team Lead'}
+          {a.assignedByName || 'Support Head'}
         </span>
       ),
     },

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { UserRole, toUserRole, getRoleLabel } from '../../types';
+import { UserRole, toUserRole, getRoleLabel, isMarketingRole } from '../../types';
 import {
   LogoPulse,
   DashboardIcon,
@@ -39,6 +39,27 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
 
   // Grouped Navigation per role
   const getNavGroups = (): NavGroup[] => {
+    if (isMarketingRole(role)) {
+      return [
+        {
+          groupName: 'Marketing',
+          items: [
+            { id: 'commercial-pipeline', label: 'Commercial & Leads', icon: <TrendingUpIcon size={17} /> },
+          ],
+        },
+        ...(role === UserRole.MarketingHead
+          ? [
+              {
+                groupName: 'Team',
+                items: [
+                  { id: 'team-directory', label: 'Marketing Team', icon: <UsersIcon size={17} /> },
+                ],
+              },
+            ]
+          : []),
+      ];
+    }
+
     switch (role) {
       case UserRole.Admin:
         return [
@@ -46,20 +67,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
             groupName: 'Administration',
             items: [
               { id: 'admin-dashboard', label: 'Admin Dashboard', icon: <DashboardIcon size={17} /> },
-              { id: 'commercial-pipeline', label: 'Commercial & Leads', icon: <TrendingUpIcon size={17} /> },
-              { id: 'ticket-desk', label: 'Ticket Desk & SLA', icon: <TrendingUpIcon size={17} /> },
               { id: 'organizations', label: 'Organizations', icon: <BuildingIcon size={17} /> },
+              { id: 'projects', label: 'Projects & Modules', icon: <ProjectIcon size={17} /> },
+              { id: 'assignments', label: 'Team assignments', icon: <UsersIcon size={17} /> },
               { id: 'users', label: 'User accounts', icon: <UsersIcon size={17} /> },
               { id: 'permissions', label: 'Security matrix', icon: <ShieldIcon size={17} /> },
               { id: 'configuration', label: 'Configuration', icon: <SettingsIcon size={17} /> },
+              { id: 'commercial-pipeline', label: 'Commercial & Leads', icon: <TrendingUpIcon size={17} /> },
+              { id: 'ticket-desk', label: 'Ticket Desk & SLA', icon: <StarIcon size={17} /> },
             ],
           },
         ];
 
-      case UserRole.TeamLead:
+      case UserRole.SupportHead:
         return [
           {
-            groupName: 'Operations',
+            groupName: 'Support Operations',
             items: [
               { id: 'team-operations', label: 'Operations Dashboard', icon: <DashboardIcon size={17} /> },
               { id: 'ticket-desk', label: 'Ticket Desk & SLA', icon: <TrendingUpIcon size={17} /> },
@@ -68,7 +91,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
             ],
           },
           {
-            groupName: 'Management',
+            groupName: 'Team Management',
             items: [
               { id: 'projects', label: 'Projects & Modules', icon: <ProjectIcon size={17} /> },
               { id: 'assignments', label: 'Team assignments', icon: <UsersIcon size={17} /> },
@@ -115,7 +138,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
           },
         ];
 
-      case UserRole.ClientPortalUser:
+      case UserRole.Customer:
         return [
           {
             groupName: 'Self-Service Support',

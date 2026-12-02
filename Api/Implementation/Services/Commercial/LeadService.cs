@@ -363,7 +363,7 @@ public class LeadService : ILeadService
         var targetUserIds = await _context.Users
             .AsNoTracking()
             .Where(user => user.IsActive &&
-                (user.Role == UserRole.TeamLead || user.Role == UserRole.MarketingLead))
+                (user.Role == UserRole.SupportHead || user.Role == UserRole.MarketingHead))
             .Select(user => user.Id)
             .Distinct()
             .ToListAsync();

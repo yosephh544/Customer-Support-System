@@ -480,7 +480,7 @@ export const SchedulePlannerPage: React.FC<SchedulePlannerPageProps> = ({ readOn
         isOpen={isNewCycleModalOpen}
         onClose={() => setIsNewCycleModalOpen(false)}
         title="Initialize New Schedule Cycle"
-        description="Team Leads define weekly support coverage periods."
+        description="Support Heads define weekly support coverage periods."
       >
         {formError && (
           <Alert

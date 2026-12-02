@@ -30,8 +30,8 @@ public class ClientPortalController : ControllerBase
     {
         var orgClaim = User.FindFirst("OrganizationId")?.Value;
 
-        // If user is a ClientPortalUser, strictly enforce OrganizationId claim (prevent tenant escaping)
-        if (User.IsInRole(AppRoles.ClientPortalUser))
+        // If user is a Customer, strictly enforce OrganizationId claim (prevent tenant escaping)
+        if (User.IsInRole(AppRoles.Customer))
         {
             if (string.IsNullOrWhiteSpace(orgClaim) || !Guid.TryParse(orgClaim, out var clientOrgId))
             {
@@ -40,7 +40,7 @@ public class ClientPortalController : ControllerBase
             return clientOrgId;
         }
 
-        // For internal staff (Admin, Director, TeamLead) previewing portal views
+        // For internal staff (Admin, Director, Marketing Head, Support Head) previewing portal views
         if (overrideOrgId.HasValue && overrideOrgId.Value != Guid.Empty)
         {
             return overrideOrgId.Value;
@@ -119,7 +119,7 @@ public class ClientPortalController : ControllerBase
     }
 
     [HttpPut("requests/{id:guid}/review")]
-    [Authorize(Roles = "Admin,Director,TeamLead")]
+    [Authorize(Roles = AppRoles.InternalStaff)]
     [ProducesResponseType(typeof(ApiResponse<PortalServiceRequestDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ReviewServiceRequest(Guid id, [FromBody] ReviewPortalServiceRequestDto request)
     {

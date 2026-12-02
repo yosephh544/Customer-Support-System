@@ -4,10 +4,10 @@ public enum UserRole
 {
     Admin = 1,
     Director = 2,
-    TeamLead = 3,
+    SupportHead = 3,
     SupportAgent = 4,
-    ClientPortalUser = 5,
-    MarketingLead = 6,
+    Customer = 5,
+    MarketingHead = 6,
     SocialMedia = 7,
     Sales = 8,
     CustomerRelations = 9
@@ -17,18 +17,19 @@ public static class AppRoles
 {
     public const string Admin = "Admin";
     public const string Director = "Director";
-    public const string TeamLead = "TeamLead";
+    public const string SupportHead = "SupportHead";
     public const string SupportAgent = "SupportAgent";
-    public const string ClientPortalUser = "ClientPortalUser";
-    public const string MarketingLead = "MarketingLead";
+    public const string Customer = "Customer";
+    public const string MarketingHead = "MarketingHead";
     public const string SocialMedia = "SocialMedia";
     public const string Sales = "Sales";
     public const string CustomerRelations = "CustomerRelations";
 
+    public const string InternalStaff = Admin + "," + Director + "," + MarketingHead + "," + SupportHead;
+
     public static readonly IReadOnlyList<string> All = new[]
     {
-        Admin, Director, TeamLead, SupportAgent, ClientPortalUser,
-        MarketingLead, SocialMedia, Sales, CustomerRelations
+        Admin, Director, MarketingHead, Sales, SocialMedia, CustomerRelations,
+        SupportHead, SupportAgent, Customer
     };
 }
-

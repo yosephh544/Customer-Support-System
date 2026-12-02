@@ -3,68 +3,114 @@ import { Badge } from '../../components/common/Badge';
 import { CheckIcon, CloseIcon, ShieldIcon } from '../../components/icons/Icons';
 import { UserRole, UserRoleLabels } from '../../types';
 
-export const RolePermissionsPage: React.FC = () => {
-  const matrixData = [
-    {
-      category: 'User Management',
-      permissions: [
-        { name: 'View Users', id: 'Users.View', admin: true, teamLead: true, director: true, agent: false, marketing: false, social: false, sales: false, relations: false },
-        { name: 'Create & Edit Users', id: 'Users.Create / Edit', admin: true, teamLead: false, director: false, agent: false, marketing: false, social: false, sales: false, relations: false },
-        { name: 'Delete / Deactivate Users', id: 'Users.Delete', admin: true, teamLead: false, director: false, agent: false, marketing: false, social: false, sales: false, relations: false },
-        { name: 'Manage User Roles', id: 'Users.ManageRoles', admin: true, teamLead: false, director: false, agent: false, marketing: false, social: false, sales: false, relations: false },
-      ],
-    },
-    {
-      category: 'Organizations',
-      permissions: [
-        { name: 'View Organizations', id: 'Organizations.View', admin: true, teamLead: true, director: true, agent: true, marketing: true, social: false, sales: true, relations: true },
-        { name: 'Create Customer Organizations', id: 'Organizations.Create', admin: true, teamLead: false, director: false, agent: false, marketing: false, social: false, sales: false, relations: false },
-        { name: 'Edit & Delete Organizations', id: 'Organizations.Edit / Delete', admin: true, teamLead: false, director: false, agent: false, marketing: false, social: false, sales: false, relations: false },
-      ],
-    },
-    {
-      category: 'Projects & Modules',
-      permissions: [
-        { name: 'View Projects & Modules', id: 'Projects.View / Modules.View', admin: false, teamLead: true, director: true, agent: true, marketing: true, social: false, sales: true, relations: true },
-        { name: 'Create & Edit Projects', id: 'Projects.Create / Edit', admin: false, teamLead: true, director: false, agent: false, marketing: false, social: false, sales: false, relations: false },
-        { name: 'Assign Modules to Projects', id: 'Modules.Create / Edit', admin: false, teamLead: true, director: false, agent: false, marketing: false, social: false, sales: false, relations: false },
-        { name: 'Archive / Delete Projects', id: 'Projects.Delete', admin: false, teamLead: true, director: false, agent: false, marketing: false, social: false, sales: false, relations: false },
-      ],
-    },
-    {
-      category: 'Assignments & Scheduling',
-      permissions: [
-        { name: 'View Team Assignments', id: 'Assignments.View', admin: false, teamLead: true, director: true, agent: true, marketing: false, social: false, sales: false, relations: false },
-        { name: 'Assign Agents to Projects/Modules', id: 'Assignments.Manage', admin: false, teamLead: true, director: false, agent: false, marketing: false, social: false, sales: false, relations: false },
-        { name: 'Create & Plan Weekly Schedules', id: 'Schedules.Create / Assign', admin: false, teamLead: true, director: false, agent: false, marketing: false, social: false, sales: false, relations: false },
-        { name: 'Execute Touchpoints (Conduct & Complete)', id: 'Schedules.Execute', admin: false, teamLead: true, director: false, agent: true, marketing: false, social: false, sales: false, relations: false },
-      ],
-    },
-    {
-      category: 'Feedback & Executive Insights',
-      permissions: [
-        { name: 'View Feedback & CSAT Ratings', id: 'Feedbacks.View', admin: false, teamLead: true, director: true, agent: true, marketing: false, social: false, sales: false, relations: true },
-        { name: 'Record Touchpoint Feedback', id: 'Feedbacks.Create / Edit', admin: false, teamLead: true, director: false, agent: true, marketing: false, social: false, sales: false, relations: true },
-        { name: 'Export Executive & Audit Reports', id: 'Reports.Export', admin: false, teamLead: false, director: true, agent: false, marketing: false, social: false, sales: false, relations: false },
-      ],
-    },
-    {
-      category: 'System Configuration',
-      permissions: [
-        { name: 'View System Configuration', id: 'Configuration.View', admin: true, teamLead: false, director: false, agent: false, marketing: false, social: false, sales: false, relations: false },
-        { name: 'Manage System Configuration', id: 'Configuration.Manage', admin: true, teamLead: false, director: false, agent: false, marketing: false, social: false, sales: false, relations: false },
-      ],
-    },
-    {
-      category: 'Commercial & Marketing',
-      permissions: [
-        { name: 'View Commercial Suite', id: 'Commercial.View', admin: true, teamLead: false, director: true, agent: false, marketing: true, social: true, sales: true, relations: false },
-        { name: 'Manage Campaigns & Leads', id: 'Commercial.Manage', admin: true, teamLead: false, director: true, agent: false, marketing: true, social: true, sales: true, relations: false },
-        { name: 'Convert Won Opportunities', id: 'Commercial.Convert', admin: true, teamLead: false, director: true, agent: false, marketing: true, social: false, sales: true, relations: false },
-      ],
-    },
-  ];
+interface MatrixRow {
+  name: string;
+  id: string;
+  granted: UserRole[];
+}
 
+interface MatrixSection {
+  category: string;
+  permissions: MatrixRow[];
+}
+
+const roleColumns: { role: UserRole; variant: 'danger' | 'primary' | 'success' | 'purple' }[] = [
+  { role: UserRole.Admin, variant: 'danger' },
+  { role: UserRole.Director, variant: 'purple' },
+  { role: UserRole.MarketingHead, variant: 'purple' },
+  { role: UserRole.Sales, variant: 'primary' },
+  { role: UserRole.SocialMedia, variant: 'primary' },
+  { role: UserRole.CustomerRelations, variant: 'primary' },
+  { role: UserRole.SupportHead, variant: 'primary' },
+  { role: UserRole.SupportAgent, variant: 'success' },
+  { role: UserRole.Customer, variant: 'primary' },
+];
+
+const matrixData: MatrixSection[] = [
+  {
+    category: 'Identity & Access Administration',
+    permissions: [
+      { name: 'View Users', id: 'Users.View', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.SupportHead] },
+      { name: 'Create & Edit Users', id: 'Users.Create / Edit', granted: [UserRole.Admin] },
+      { name: 'Delete / Deactivate Users', id: 'Users.Delete', granted: [UserRole.Admin] },
+      { name: 'Manage User Roles & Permissions', id: 'Users.ManageRoles / ManagePermissions', granted: [UserRole.Admin] },
+      { name: 'View Roles', id: 'Roles.View', granted: [UserRole.Admin, UserRole.Director] },
+      { name: 'Manage Role Permissions', id: 'Roles.Manage', granted: [UserRole.Admin] },
+    ],
+  },
+  {
+    category: 'Organizations',
+    permissions: [
+      { name: 'View Organizations', id: 'Organizations.View', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.Sales, UserRole.CustomerRelations, UserRole.SupportHead, UserRole.SupportAgent] },
+      { name: 'Create Customer Organizations', id: 'Organizations.Create', granted: [UserRole.Admin] },
+      { name: 'Edit & Delete Organizations', id: 'Organizations.Edit / Delete', granted: [UserRole.Admin] },
+    ],
+  },
+  {
+    category: 'Projects & Modules',
+    permissions: [
+      { name: 'View Projects & Modules', id: 'Projects.View / Modules.View', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.Sales, UserRole.CustomerRelations, UserRole.SupportHead, UserRole.SupportAgent] },
+      { name: 'Create & Edit Projects', id: 'Projects.Create / Edit', granted: [UserRole.Admin] },
+      { name: 'Create, Edit & Assign Modules', id: 'Modules.Create / Edit', granted: [UserRole.Admin] },
+      { name: 'Archive / Delete Projects', id: 'Projects.Delete', granted: [UserRole.Admin] },
+    ],
+  },
+  {
+    category: 'Assignments & Scheduling',
+    permissions: [
+      { name: 'View Team Assignments', id: 'Assignments.View', granted: [UserRole.Admin, UserRole.Director, UserRole.SupportHead, UserRole.SupportAgent] },
+      { name: 'Assign & Reassign Team Members', id: 'Assignments.Manage', granted: [UserRole.Admin, UserRole.SupportHead] },
+      { name: 'Create & Plan Weekly Schedules', id: 'Schedules.Create / Assign', granted: [UserRole.SupportHead] },
+      { name: 'Execute Customer Touchpoints', id: 'Schedules.Execute', granted: [UserRole.SupportHead, UserRole.SupportAgent] },
+    ],
+  },
+  {
+    category: 'Support Desk',
+    permissions: [
+      { name: 'View Support Tickets', id: 'Tickets.View', granted: [UserRole.Admin, UserRole.Director, UserRole.SupportHead, UserRole.SupportAgent] },
+      { name: 'Create Support Tickets', id: 'Tickets.Create', granted: [UserRole.Admin, UserRole.SupportHead, UserRole.SupportAgent] },
+      { name: 'Edit Support Tickets', id: 'Tickets.Edit', granted: [UserRole.Admin, UserRole.Director, UserRole.SupportHead, UserRole.SupportAgent] },
+      { name: 'Assign Tickets', id: 'Tickets.Assign', granted: [UserRole.Admin, UserRole.SupportHead] },
+      { name: 'Resolve Tickets', id: 'Tickets.Resolve', granted: [UserRole.Admin, UserRole.SupportHead, UserRole.SupportAgent] },
+    ],
+  },
+  {
+    category: 'Feedback & Executive Insights',
+    permissions: [
+      { name: 'View Feedback & CSAT Ratings', id: 'Feedbacks.View', granted: [UserRole.Director, UserRole.SupportHead, UserRole.SupportAgent] },
+      { name: 'Record Feedback', id: 'Feedbacks.Create', granted: [UserRole.SupportHead, UserRole.SupportAgent] },
+      { name: 'Update Feedback Resolution', id: 'Feedbacks.Edit', granted: [UserRole.Director, UserRole.SupportHead, UserRole.SupportAgent] },
+      { name: 'View Reports', id: 'Reports.View', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.SupportHead] },
+      { name: 'Export Reports & Audit Logs', id: 'Reports.Export', granted: [UserRole.Admin, UserRole.Director] },
+    ],
+  },
+  {
+    category: 'Marketing & Commercial',
+    permissions: [
+      { name: 'View Commercial Suite', id: 'Commercial.View', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.Sales, UserRole.SocialMedia, UserRole.CustomerRelations] },
+      { name: 'Manage Campaigns & Leads', id: 'Commercial.Manage', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.Sales, UserRole.SocialMedia, UserRole.CustomerRelations] },
+      { name: 'Convert Won Opportunities', id: 'Commercial.Convert', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.Sales] },
+    ],
+  },
+  {
+    category: 'Customer Portal',
+    permissions: [
+      { name: 'Access Customer Portal', id: 'Portal.Access', granted: [UserRole.Customer] },
+      { name: 'View Own Organization Tickets', id: 'Portal.Tickets.View', granted: [UserRole.Customer] },
+      { name: 'Submit Support Tickets', id: 'Portal.Tickets.Create', granted: [UserRole.Customer] },
+      { name: 'Request Service Expansion', id: 'Portal.Requests.Create', granted: [UserRole.Customer] },
+    ],
+  },
+  {
+    category: 'System Configuration',
+    permissions: [
+      { name: 'View System Configuration', id: 'Configuration.View', granted: [UserRole.Admin] },
+      { name: 'Manage System Configuration', id: 'Configuration.Manage', granted: [UserRole.Admin] },
+    ],
+  },
+];
+
+export const RolePermissionsPage: React.FC = () => {
   return (
     <div className="role-permissions-page">
       <div className="page-header-row mb-3 flex items-center justify-between">
@@ -82,83 +128,31 @@ export const RolePermissionsPage: React.FC = () => {
           <table className="matrix-table">
             <thead>
               <tr>
-                <th style={{ width: '40%' }}>CAPABILITY / PERMISSION</th>
-                <th style={{ textAlign: 'center' }}>
-                  <Badge variant="danger" size="sm">{UserRoleLabels[UserRole.Admin]}</Badge>
-                </th>
-                <th style={{ textAlign: 'center' }}>
-                  <Badge variant="primary" size="sm">{UserRoleLabels[UserRole.TeamLead]}</Badge>
-                </th>
-                <th style={{ textAlign: 'center' }}>
-                  <Badge variant="success" size="sm">{UserRoleLabels[UserRole.SupportAgent]}</Badge>
-                </th>
-                <th style={{ textAlign: 'center' }}>
-                  <Badge variant="purple" size="sm">{UserRoleLabels[UserRole.Director]}</Badge>
-                </th>
-                <th style={{ textAlign: 'center' }}>
-                  <Badge variant="purple" size="sm">{UserRoleLabels[UserRole.MarketingLead]}</Badge>
-                </th>
-                <th style={{ textAlign: 'center' }}>
-                  <Badge variant="primary" size="sm">{UserRoleLabels[UserRole.SocialMedia]}</Badge>
-                </th>
-                <th style={{ textAlign: 'center' }}>
-                  <Badge variant="primary" size="sm">{UserRoleLabels[UserRole.Sales]}</Badge>
-                </th>
-                <th style={{ textAlign: 'center' }}>
-                  <Badge variant="primary" size="sm">{UserRoleLabels[UserRole.CustomerRelations]}</Badge>
-                </th>
+                <th style={{ width: '28%' }}>CAPABILITY / PERMISSION</th>
+                {roleColumns.map(({ role, variant }) => (
+                  <th key={role} style={{ textAlign: 'center' }}>
+                    <Badge variant={variant} size="sm">{UserRoleLabels[role]}</Badge>
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {matrixData.map((section) => (
                 <React.Fragment key={section.category}>
                   <tr className="matrix-category-row">
-                    <td colSpan={9} className="font-bold text-dark text-xs uppercase tracking-wider">
+                    <td colSpan={roleColumns.length + 1} className="font-bold text-dark text-xs uppercase tracking-wider">
                       {section.category}
                     </td>
                   </tr>
-                  {section.permissions.map((p) => (
-                    <tr key={p.id}>
+                  {section.permissions.map((permission) => (
+                    <tr key={permission.id}>
                       <td>
-                        <div className="font-medium text-dark text-sm">{p.name}</div>
-                        <div className="text-xs text-muted">{p.id}</div>
+                        <div className="font-medium text-dark text-sm">{permission.name}</div>
+                        <div className="text-xs text-muted">{permission.id}</div>
                       </td>
-                      <td style={{ textAlign: 'center' }}>
-                        {p.admin ? (
-                          <span className="matrix-check"><CheckIcon size={16} /></span>
-                        ) : (
-                          <span className="matrix-cross"><CloseIcon size={14} /></span>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        {p.teamLead ? (
-                          <span className="matrix-check"><CheckIcon size={16} /></span>
-                        ) : (
-                          <span className="matrix-cross"><CloseIcon size={14} /></span>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        {p.agent ? (
-                          <span className="matrix-check"><CheckIcon size={16} /></span>
-                        ) : (
-                          <span className="matrix-cross"><CloseIcon size={14} /></span>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        {p.director ? (
-                          <span className="matrix-check"><CheckIcon size={16} /></span>
-                        ) : (
-                          <span className="matrix-cross"><CloseIcon size={14} /></span>
-                        )}
-                      </td>
-                      {[
-                        { role: 'marketing', granted: p.marketing },
-                        { role: 'social', granted: p.social },
-                        { role: 'sales', granted: p.sales },
-                        { role: 'relations', granted: p.relations },
-                      ].map(({ role, granted }) => (
+                      {roleColumns.map(({ role }) => (
                         <td key={role} style={{ textAlign: 'center' }}>
-                          {granted ? (
+                          {permission.granted.includes(role) ? (
                             <span className="matrix-check"><CheckIcon size={16} /></span>
                           ) : (
                             <span className="matrix-cross"><CloseIcon size={14} /></span>

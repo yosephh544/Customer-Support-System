@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { leadsApi, campaignsApi, publicApi } from '../../api/commercialApi';
+import { usersApi } from '../../api/usersApi';
 import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
 import { Alert } from '../../components/common/Alert';
@@ -7,19 +8,25 @@ import { Pagination } from '../../components/common/Pagination';
 import { ConvertLeadModal } from '../../components/commercial/ConvertLeadModal';
 import { CreateLeadModal } from '../../components/commercial/CreateLeadModal';
 import { CreateCampaignModal } from '../../components/commercial/CreateCampaignModal';
+import { useAuth } from '../../context/AuthContext';
 import type {
   Campaign,
   Lead,
   LeadPipelineSummary,
   LeadSource,
   LeadStage,
+  UserProfile,
 } from '../../types';
+import { UserRole } from '../../types';
 
 export const CommercialPipelinePage: React.FC = () => {
+  const { role } = useAuth();
+  const canAssignLeads = role === UserRole.MarketingHead || role === UserRole.Admin || role === UserRole.Director;
   const [activeTab, setActiveTab] = useState<'pipeline' | 'campaigns' | 'gateway'>('pipeline');
 
   // Leads state
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [salesReps, setSalesReps] = useState<UserProfile[]>([]);
   const [totalLeadsCount, setTotalLeadsCount] = useState(0);
   const [pipelineSummary, setPipelineSummary] = useState<LeadPipelineSummary | null>(null);
   const [page, setPage] = useState(1);
@@ -57,6 +64,7 @@ export const CommercialPipelinePage: React.FC = () => {
     loadPipelineSummary();
     loadLeads();
     loadCampaigns();
+    loadSalesReps();
   }, []);
 
   useEffect(() => {
@@ -106,6 +114,16 @@ export const CommercialPipelinePage: React.FC = () => {
     }
   };
 
+  const loadSalesReps = async () => {
+    if (!canAssignLeads) return;
+    try {
+      const res = await usersApi.getUsers({ pageSize: 100, role: 'Sales' });
+      setSalesReps(res.items || []);
+    } catch {
+      // Non-critical
+    }
+  };
+
   const handleStageChange = async (lead: Lead, newStage: LeadStage) => {
     try {
       await leadsApi.updateLead(lead.id, {
@@ -128,6 +146,30 @@ export const CommercialPipelinePage: React.FC = () => {
       loadPipelineSummary();
     } catch (err: any) {
       setError(err.message || 'Failed to update opportunity stage.');
+    }
+  };
+
+  const handleAssigneeChange = async (lead: Lead, userId: string) => {
+    try {
+      await leadsApi.updateLead(lead.id, {
+        fullName: lead.fullName,
+        organizationName: lead.organizationName,
+        email: lead.email,
+        phoneNumber: lead.phoneNumber,
+        region: lead.region,
+        source: lead.source,
+        stage: lead.stage,
+        campaignId: lead.campaignId,
+        estimatedValueETB: lead.estimatedValueETB,
+        interestedModules: lead.interestedModules,
+        notes: lead.notes,
+        assignedSalesUserId: userId || undefined,
+      });
+      setToastMessage(userId ? 'Opportunity reassigned to the selected sales representative.' : 'Opportunity unassigned.');
+      setTimeout(() => setToastMessage(null), 3000);
+      loadLeads();
+    } catch (err: any) {
+      setError(err.message || 'Failed to reassign opportunity.');
     }
   };
 
@@ -404,6 +446,7 @@ export const CommercialPipelinePage: React.FC = () => {
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>ESTIMATED VALUE</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>STAGE & STATUS</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>INTERESTED SCOPE</th>
+                      <th style={{ padding: '12px 16px', fontWeight: 600 }}>ACCOUNT REPRESENTATIVE</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600, textAlign: 'right' }}>ACTIONS</th>
                     </tr>
                   </thead>
@@ -452,6 +495,30 @@ export const CommercialPipelinePage: React.FC = () => {
                             <div className="text-xs text-muted" style={{ fontStyle: 'italic', marginTop: '2px' }}>
                               "{l.notes.substring(0, 40)}..."
                             </div>
+                          )}
+                        </td>
+
+                        <td style={{ padding: '12px 16px', minWidth: '170px' }}>
+                          {l.assignedSalesUserName ? (
+                            <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#111827', marginBottom: canAssignLeads ? '4px' : 0 }}>
+                              {l.assignedSalesUserName}
+                            </div>
+                          ) : (
+                            <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: canAssignLeads ? '4px' : 0 }}>Unassigned</div>
+                          )}
+                          {canAssignLeads && (
+                            <select
+                              className="form-input"
+                              style={{ fontSize: '0.72rem', padding: '3px 6px' }}
+                              value={l.assignedSalesUserId || ''}
+                              onChange={(e) => handleAssigneeChange(l, e.target.value)}
+                              disabled={!!l.convertedOrganizationId}
+                            >
+                              <option value="">Unassigned</option>
+                              {salesReps.map((rep) => (
+                                <option key={rep.id} value={rep.id}>{rep.fullName}</option>
+                              ))}
+                            </select>
                           )}
                         </td>
 
