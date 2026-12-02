@@ -208,7 +208,8 @@ public class OrganizationService : IOrganizationService
     {
         if (contracts == null || contracts.Count == 0)
         {
-            throw new BadRequestException("Select at least one existing project and provide its contract.");
+            // Registration without projects is allowed; projects and contracts can be linked later.
+            contracts = Array.Empty<ProjectContractRequest>();
         }
 
         var contractProjectIds = contracts.Select(contract => contract.ProjectId).ToList();
@@ -244,13 +245,14 @@ public class OrganizationService : IOrganizationService
         }
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var hasActiveCoverage = contracts.Any(contract => contract.StartDate <= today && contract.EndDate >= today);
+        var hasActiveCoverage = contracts.Count > 0 &&
+            contracts.Any(contract => contract.StartDate <= today && contract.EndDate >= today);
 
         var organization = new Organization
         {
             Id = Guid.NewGuid(),
             Name = dto.Name.Trim(),
-            IsActive = dto.IsActive && hasActiveCoverage,
+            IsActive = contracts.Count > 0 ? dto.IsActive && hasActiveCoverage : dto.IsActive,
             Email = dto.Email?.Trim(),
             Phone = dto.Phone?.Trim(),
             Address = dto.Address?.Trim(),
@@ -286,14 +288,17 @@ public class OrganizationService : IOrganizationService
                 contract.Document));
         }
 
-        var coverageStart = contracts.Min(contract => contract.StartDate);
-        var coverageEnd = contracts.Max(contract => contract.EndDate);
-        await AddOrganizationNotificationsAsync(
-            organization.Id,
-            new[] { UserRole.SupportHead, UserRole.MarketingHead },
-            "New Customer Contracts",
-            $"'{organization.Name}' was registered with {contracts.Count} project contract(s) covering {coverageStart:yyyy-MM-dd} to {coverageEnd:yyyy-MM-dd}.",
-            "ContractCreated");
+        if (contracts.Count > 0)
+        {
+            var coverageStart = contracts.Min(contract => contract.StartDate);
+            var coverageEnd = contracts.Max(contract => contract.EndDate);
+            await AddOrganizationNotificationsAsync(
+                organization.Id,
+                new[] { UserRole.SupportHead, UserRole.MarketingHead },
+                "New Customer Contracts",
+                $"'{organization.Name}' was registered with {contracts.Count} project contract(s) covering {coverageStart:yyyy-MM-dd} to {coverageEnd:yyyy-MM-dd}.",
+                "ContractCreated");
+        }
         await _dbContext.SaveChangesAsync();
 
         _logger.LogInformation(

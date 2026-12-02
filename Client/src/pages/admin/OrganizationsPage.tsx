@@ -323,10 +323,6 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
     }
 
     if (!editingOrg) {
-      if (selectedProjectIds.length === 0) {
-        setFormError({ message: 'Select at least one project and provide its contract.' });
-        return;
-      }
       for (const projectId of selectedProjectIds) {
         const contractError = validateContractDraft(projectContractDrafts[projectId]);
         if (contractError) {
@@ -364,7 +360,11 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
             };
           }),
         });
-        setSuccessMessage(`Organization "${name.trim()}" and its per-project contracts registered successfully.`);
+        setSuccessMessage(
+          selectedProjectIds.length > 0
+            ? `Organization "${name.trim()}" and its per-project contracts registered successfully.`
+            : `Organization "${name.trim()}" registered successfully. Link projects and contracts when they are ready.`
+        );
       }
       setIsModalOpen(false);
       loadOrganizations();
@@ -1092,7 +1092,7 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
                   <span className="org-form-section-count">{selectedProjectIds.length}</span>
                 </h3>
                 <p className="org-form-section-desc">
-                  Projects are created on the Projects page first. Select the projects this organization covers — each one needs its own contract dates and document.
+                  Projects are created on the Projects page first. Select the projects this organization covers — each one needs its own contract dates and document. You can also register now and link projects later.
                 </p>
               </div>
 
@@ -1127,7 +1127,7 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
                 </div>
               ) : (
                 <p className="org-project-hint">
-                  No projects registered yet. Create the project on the Projects page first, then register the organization here.
+                  No projects registered yet. You can register the organization now and link projects later from its Projects &amp; Contracts panel, or create a project on the Projects page first.
                 </p>
               )}
 
