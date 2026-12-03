@@ -20,6 +20,8 @@ public class ProjectModule : BaseEntity
 
     public bool IsEnabled { get; set; } = true;
 
+    public bool IsActive { get; set; } = true;
+
     [MaxLength(500)]
     public string? CustomNotes { get; set; }
 

@@ -164,7 +164,7 @@ export const AssignmentsPage: React.FC<AssignmentsPageProps> = ({ readOnly = fal
     setIsDeletingAssignment(true);
     try {
       await assignmentsApi.deleteAssignment(assignmentToDelete.id);
-      setSuccessMessage('Assignment removed successfully.');
+      setSuccessMessage('Assignment deactivated. The record is retained for audit.');
       setAssignmentToDelete(null);
       loadAssignments();
     } catch (err: any) {
@@ -524,7 +524,7 @@ export const AssignmentsPage: React.FC<AssignmentsPageProps> = ({ readOnly = fal
             <div>
               Are you sure you want to remove agent <strong>"{assignmentToDelete.agentName}"</strong> from project <strong>"{assignmentToDelete.projectName}"</strong>?
               <p style={{ marginTop: '6px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                Their access and touchpoint tickets for this project will be unassigned.
+                Their access and touchpoint tickets for this project will be unassigned. The assignment is retained for audit.
               </p>
             </div>
           ) : ''

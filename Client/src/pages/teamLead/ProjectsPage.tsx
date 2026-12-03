@@ -370,7 +370,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
       await projectsApi.removeModule(selectedProjectForModules.id, moduleToRemove.id);
       const mods = await projectsApi.getProjectModules(selectedProjectForModules.id);
       setProjectModules(mods);
-      setSuccessMessage('Module removed from project.');
+      setSuccessMessage('Module deactivated. The record is retained for audit.');
       setModuleToRemove(null);
       loadProjects();
     } catch (err: any) {
@@ -392,7 +392,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
     setIsDeletingProject(true);
     try {
       await projectsApi.deleteProject(projectToDelete.id);
-      setSuccessMessage(`Project "${projectToDelete.name}" deleted successfully.`);
+      setSuccessMessage(`Project "${projectToDelete.name}" deactivated. The record is retained for audit.`);
       setProjectToDelete(null);
       loadProjects();
     } catch (err: any) {
@@ -518,7 +518,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
                   type="button"
                   className="icon-action-btn danger"
                   onClick={() => handleDeleteProject(p)}
-                  title="Delete project"
+                  title="Deactivate project"
                 >
                   <TrashIcon size={14} />
                 </button>
@@ -909,7 +909,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
                           type="button"
                           className="icon-action-btn danger"
                           onClick={() => handleRemoveModule(pm.id, displayName)}
-                          title="Delete module"
+                          title="Deactivate module"
                         >
                           <TrashIcon size={13} />
                         </button>
@@ -1018,18 +1018,18 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
         isOpen={!!projectToDelete}
         onClose={() => setProjectToDelete(null)}
         onConfirm={handleConfirmDeleteProject}
-        title="Delete Project"
+        title="Deactivate Project"
         description={
           projectToDelete ? (
             <div>
-              Are you sure you want to delete project <strong>"{projectToDelete.name}"</strong>?
+              Deactivate project <strong>"{projectToDelete.name}"</strong>?
               <p style={{ marginTop: '6px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                This will also remove all configured project modules, member assignments, and associated schedule items.
+                It will be hidden from the workspace along with its modules and contracts. All records are retained for audit.
               </p>
             </div>
           ) : ''
         }
-        confirmText="Delete Project"
+        confirmText="Deactivate Project"
         cancelText="Cancel"
         variant="danger"
         isLoading={isDeletingProject}
@@ -1040,18 +1040,18 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
         isOpen={!!moduleToRemove}
         onClose={() => setModuleToRemove(null)}
         onConfirm={handleConfirmRemoveModule}
-        title="Remove Module"
+        title="Deactivate Module"
         description={
           moduleToRemove ? (
             <div>
-              Are you sure you want to remove module <strong>"{moduleToRemove.name}"</strong> from this project?
+              Deactivate module <strong>"{moduleToRemove.name}"</strong> on this project?
               <p style={{ marginTop: '6px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                Active assignments linked to this module will be affected.
+                It will be hidden from the workspace and retained for audit.
               </p>
             </div>
           ) : ''
         }
-        confirmText="Remove Module"
+        confirmText="Deactivate Module"
         cancelText="Cancel"
         variant="danger"
         isLoading={isRemovingModule}

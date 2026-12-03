@@ -418,7 +418,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
     setIsDeleting(true);
     try {
       await usersApi.deleteUser(userToDelete.id);
-      setSuccessMessage(`User "${userToDelete.fullName}" deactivated/deleted successfully.`);
+      setSuccessMessage(`User "${userToDelete.fullName}" deactivated. The record is retained for audit.`);
       setUserToDelete(null);
       loadUsers();
     } catch (err: any) {
@@ -1072,7 +1072,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
             <div>
               Are you sure you want to deactivate user <strong>"{userToDelete.fullName}"</strong>?
               <p style={{ marginTop: '6px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                Their login access will be immediately revoked.
+                Their login access will be immediately revoked. The account record is retained for audit.
               </p>
             </div>
           ) : ''

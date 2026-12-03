@@ -96,7 +96,9 @@ public class CampaignService : ICampaignService
         if (campaign == null)
             throw new NotFoundException("Campaign not found.");
 
-        _context.Campaigns.Remove(campaign);
+        // Soft delete: keep the campaign for audit.
+        campaign.IsActive = false;
+        campaign.UpdatedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
         return true;
     }

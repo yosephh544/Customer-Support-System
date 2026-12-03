@@ -14,6 +14,8 @@ public class Project : BaseEntity
 
     public ProjectStatus Status { get; set; } = ProjectStatus.Active;
 
+    public bool IsActive { get; set; } = true;
+
     public DateTime? StartDate { get; set; }
     public DateTime? EndDate { get; set; }
 

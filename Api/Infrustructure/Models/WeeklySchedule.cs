@@ -17,6 +17,8 @@ public class WeeklySchedule : BaseEntity
 
     public WeeklyScheduleStatus Status { get; set; } = WeeklyScheduleStatus.Draft;
 
+    public bool IsActive { get; set; } = true;
+
     [MaxLength(500)]
     public string? Notes { get; set; }
 

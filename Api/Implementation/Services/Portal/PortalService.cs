@@ -240,16 +240,18 @@ public class PortalService : IPortalService
 
     private async Task EnsureOrganizationSupportIsActiveAsync(Guid organizationId)
     {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
         var organization = await _context.Organizations
             .AsNoTracking()
             .Where(candidate => candidate.Id == organizationId)
             .Select(candidate => new
             {
                 candidate.IsActive,
-                LatestContract = candidate.Contracts
-                    .OrderByDescending(contract => contract.CreatedAt)
-                    .Select(contract => new { contract.StartDate, contract.EndDate })
-                    .FirstOrDefault()
+                HasActiveCoverage = candidate.Contracts.Any(contract =>
+                    contract.Status == OrganizationContractStatus.Current &&
+                    contract.StartDate <= today &&
+                    contract.EndDate >= today)
             })
             .FirstOrDefaultAsync();
 
@@ -258,9 +260,7 @@ public class PortalService : IPortalService
             throw new ForbiddenException("Support is unavailable because this organization is inactive.");
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        if (organization.LatestContract != null &&
-            (today < organization.LatestContract.StartDate || today > organization.LatestContract.EndDate))
+        if (!organization.HasActiveCoverage)
         {
             throw new ForbiddenException("Support is available only during the organization's active contract dates.");
         }

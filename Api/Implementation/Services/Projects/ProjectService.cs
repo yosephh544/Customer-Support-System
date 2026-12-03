@@ -248,10 +248,36 @@ public class ProjectService : IProjectService
             throw new NotFoundException("Project", id);
         }
 
-        _dbContext.Projects.Remove(project);
+        // Soft delete: keep the project and its modules for audit.
+        project.IsActive = false;
+        project.UpdatedAt = DateTime.UtcNow;
+        foreach (var module in project.ProjectModules)
+        {
+            module.IsActive = false;
+            module.UpdatedAt = DateTime.UtcNow;
+        }
+
+        var contracts = await _dbContext.OrganizationContracts
+            .Where(contract => contract.ProjectId == id && contract.IsActive)
+            .ToListAsync();
+        foreach (var contract in contracts)
+        {
+            contract.IsActive = false;
+            contract.UpdatedAt = DateTime.UtcNow;
+        }
+
+        var contacts = await _dbContext.ContactPersons
+            .Where(contact => contact.ProjectId == id && contact.IsActive)
+            .ToListAsync();
+        foreach (var contact in contacts)
+        {
+            contact.IsActive = false;
+            contact.UpdatedAt = DateTime.UtcNow;
+        }
+
         await _dbContext.SaveChangesAsync();
 
-        _logger.LogInformation("Deleted Project {Name} with ID {Id}", project.Name, project.Id);
+        _logger.LogInformation("Deactivated Project {Name} with ID {Id}", project.Name, project.Id);
     }
 
     private async Task SyncProjectContactPersonAsync(Guid projectId, string? name, string? phone, bool isPrimary)

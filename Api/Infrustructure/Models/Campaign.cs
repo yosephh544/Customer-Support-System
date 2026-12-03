@@ -29,6 +29,8 @@ public class Campaign : BaseEntity
 
     public CampaignStatus Status { get; set; } = CampaignStatus.Planning;
 
+    public bool IsActive { get; set; } = true;
+
     [MaxLength(1000)]
     public string? Description { get; set; }
 

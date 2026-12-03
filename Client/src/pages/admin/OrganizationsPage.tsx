@@ -394,7 +394,7 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
     setIsDeleting(true);
     try {
       await organizationsApi.deleteOrganization(orgToDelete.id);
-      setSuccessMessage(`Organization "${orgToDelete.name}" deleted successfully.`);
+      setSuccessMessage(`Organization "${orgToDelete.name}" deactivated. The record is retained for audit.`);
       setOrgToDelete(null);
       loadOrganizations();
     } catch (err: any) {
@@ -763,8 +763,8 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
                   type="button"
                   className="icon-action-btn danger"
                   onClick={() => handleDelete(o)}
-                  title="Delete Organization"
-                  aria-label={`Delete ${o.name}`}
+                  title="Deactivate Organization"
+                  aria-label={`Deactivate ${o.name}`}
                 >
                   <TrashIcon size={14} />
                 </button>
@@ -1032,16 +1032,6 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
               value={address}
               onChange={(e) => setAddress(e.target.value)}
             />
-            {editingOrg && (
-              <label className="checkbox-label mt-1 mb-1">
-                <input
-                  type="checkbox"
-                  checked={isActive}
-                  onChange={(e) => setIsActive(e.target.checked)}
-                />
-                <span>Organization is active</span>
-              </label>
-            )}
           </div>
 
           {editingOrg ? (
@@ -1429,7 +1419,7 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
               Remove project <strong>"{projectToRemove.projectName}"</strong> and its contracts from{' '}
               <strong>"{contractsOrg?.name}"</strong>?
               <p style={{ marginTop: '6px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                The project itself stays available on the Projects page for other organizations.
+                The project stays available on the Projects page. The contracts are deactivated and retained for audit.
               </p>
             </div>
           ) : ''
@@ -1566,18 +1556,18 @@ export const OrganizationsPage: React.FC<OrganizationsPageProps> = ({ readOnly =
         isOpen={!!orgToDelete}
         onClose={() => setOrgToDelete(null)}
         onConfirm={handleConfirmDelete}
-        title="Delete Organization"
+        title="Deactivate Organization"
         description={
           orgToDelete ? (
             <div>
-              Are you sure you want to delete organization <strong>"{orgToDelete.name}"</strong>?
+              Deactivate organization <strong>"{orgToDelete.name}"</strong>?
               <p style={{ marginTop: '6px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                This will remove its associations with customer projects and support touchpoints.
+                It will be hidden from the workspace. The record and its contracts are retained for audit.
               </p>
             </div>
           ) : ''
         }
-        confirmText="Delete Organization"
+        confirmText="Deactivate Organization"
         cancelText="Cancel"
         variant="danger"
         isLoading={isDeleting}

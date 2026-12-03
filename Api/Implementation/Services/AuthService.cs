@@ -6,6 +6,7 @@ using Implementation.Helpers;
 using Implementation.Interfaces;
 using Infrustructure.Models;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -26,7 +27,10 @@ public class AuthService : IAuthService
 
     public async Task<AuthResultDto> RegisterAsync(RegisterRequestDto request)
     {
-        var existingUser = await _userManager.FindByEmailAsync(request.Email);
+        // Include soft-deleted users so a retained record cannot be duplicated.
+        var existingUser = await _userManager.Users
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(user => user.Email == request.Email);
         if (existingUser != null)
         {
             return new AuthResultDto

@@ -19,6 +19,8 @@ public class ScheduleItem : BaseEntity
 
     public ScheduleItemStatus Status { get; set; } = ScheduleItemStatus.Pending;
 
+    public bool IsActive { get; set; } = true;
+
     public DateTime? CompletedAt { get; set; }
 
     [MaxLength(500)]

@@ -18,6 +18,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
         base.OnConfiguring(optionsBuilder);
         optionsBuilder.ConfigureWarnings(w => w
             .Ignore(RelationalEventId.PendingModelChangesWarning)
+            // Soft-delete filters intentionally exclude deactivated principals.
+            .Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)
             .Ignore(new EventId(10628))
             .Ignore(new EventId(20411)));
     }
@@ -444,5 +446,18 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
             entity.HasIndex(psr => psr.SubmittedByUserId);
             entity.HasIndex(psr => psr.Status);
         });
+
+        // Soft delete: deactivated records stay in the database for audit but are
+        // excluded from normal queries.
+        builder.Entity<ApplicationUser>().HasQueryFilter(user => user.IsActive);
+        builder.Entity<Organization>().HasQueryFilter(organization => organization.IsActive);
+        builder.Entity<Project>().HasQueryFilter(project => project.IsActive);
+        builder.Entity<OrganizationContract>().HasQueryFilter(contract => contract.IsActive);
+        builder.Entity<ProjectModule>().HasQueryFilter(module => module.IsActive);
+        builder.Entity<ContactPerson>().HasQueryFilter(contact => contact.IsActive);
+        builder.Entity<SupportAssignment>().HasQueryFilter(assignment => assignment.IsActive);
+        builder.Entity<Campaign>().HasQueryFilter(campaign => campaign.IsActive);
+        builder.Entity<WeeklySchedule>().HasQueryFilter(schedule => schedule.IsActive);
+        builder.Entity<ScheduleItem>().HasQueryFilter(item => item.IsActive);
     }
 }

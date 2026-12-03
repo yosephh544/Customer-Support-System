@@ -26,5 +26,7 @@ public class OrganizationContract : BaseEntity
 
     public OrganizationContractStatus Status { get; set; } = OrganizationContractStatus.Current;
 
+    public bool IsActive { get; set; } = true;
+
     public DateTime? RenewalNoticeSentAt { get; set; }
 }

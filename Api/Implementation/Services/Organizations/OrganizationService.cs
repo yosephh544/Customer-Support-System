@@ -244,15 +244,11 @@ public class OrganizationService : IOrganizationService
             OrganizationContractRules.ValidateDocument(contract.Document);
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var hasActiveCoverage = contracts.Count > 0 &&
-            contracts.Any(contract => contract.StartDate <= today && contract.EndDate >= today);
-
         var organization = new Organization
         {
             Id = Guid.NewGuid(),
             Name = dto.Name.Trim(),
-            IsActive = contracts.Count > 0 ? dto.IsActive && hasActiveCoverage : dto.IsActive,
+            IsActive = dto.IsActive,
             Email = dto.Email?.Trim(),
             Phone = dto.Phone?.Trim(),
             Address = dto.Address?.Trim(),
@@ -318,18 +314,6 @@ public class OrganizationService : IOrganizationService
         }
 
         organization.Name = dto.Name.Trim();
-        if (dto.IsActive && !organization.IsActive)
-        {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var hasCurrentCoverage = await _dbContext.OrganizationContracts.AnyAsync(contract =>
-                contract.OrganizationId == id &&
-                contract.Status == OrganizationContractStatus.Current &&
-                contract.EndDate >= today);
-            if (!hasCurrentCoverage)
-            {
-                throw new BadRequestException("Renew the expired project contracts before reactivating this organization.");
-            }
-        }
         organization.IsActive = dto.IsActive;
         organization.Email = dto.Email?.Trim();
         organization.Phone = dto.Phone?.Trim();
@@ -384,11 +368,6 @@ public class OrganizationService : IOrganizationService
             dto.ContractEndDate,
             document));
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        if (dto.ContractStartDate <= today && dto.ContractEndDate >= today)
-        {
-            organization.IsActive = true;
-        }
         organization.UpdatedAt = DateTime.UtcNow;
 
         await AddOrganizationNotificationsAsync(
@@ -416,29 +395,35 @@ public class OrganizationService : IOrganizationService
             .FirstOrDefaultAsync(candidate => candidate.OrganizationId == organizationId && candidate.ProjectId == projectId)
             ?? throw new NotFoundException("Organization project", projectId);
 
+        // The link is current state; the contracts are retained as a soft-deleted audit trail.
         _dbContext.OrganizationProjects.Remove(link);
 
         var contracts = await _dbContext.OrganizationContracts
             .Where(contract => contract.OrganizationId == organizationId && contract.ProjectId == projectId)
             .ToListAsync();
-        _dbContext.OrganizationContracts.RemoveRange(contracts);
-
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var hasRemainingCoverage = await _dbContext.OrganizationContracts.AnyAsync(contract =>
-            contract.OrganizationId == organizationId &&
-            contract.ProjectId != projectId &&
-            contract.Status == OrganizationContractStatus.Current &&
-            contract.EndDate >= today);
-        if (!hasRemainingCoverage)
+        foreach (var contract in contracts)
         {
-            organization.IsActive = false;
+            contract.IsActive = false;
+            contract.UpdatedAt = DateTime.UtcNow;
         }
+
+        var contacts = await _dbContext.ContactPersons
+            .Where(contact => contact.OrganizationId == organizationId &&
+                              contact.ProjectId == projectId &&
+                              contact.IsActive)
+            .ToListAsync();
+        foreach (var contact in contacts)
+        {
+            contact.IsActive = false;
+            contact.UpdatedAt = DateTime.UtcNow;
+        }
+
         organization.UpdatedAt = DateTime.UtcNow;
 
         await _dbContext.SaveChangesAsync();
 
         _logger.LogInformation(
-            "Removed project {ProjectId} and its contracts from organization {OrganizationId}.",
+            "Removed project {ProjectId} from organization {OrganizationId}; contracts were deactivated.",
             projectId,
             organizationId);
     }
@@ -483,11 +468,6 @@ public class OrganizationService : IOrganizationService
             document);
         _dbContext.OrganizationContracts.Add(newContract);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        if (dto.ContractStartDate <= today && dto.ContractEndDate >= today)
-        {
-            organization.IsActive = true;
-        }
         organization.UpdatedAt = DateTime.UtcNow;
 
         await AddOrganizationNotificationsAsync(
@@ -646,33 +626,6 @@ public class OrganizationService : IOrganizationService
                 "Project Contract Expired",
                 $"Support coverage for '{contract.Project.Name}' at '{contract.Organization.Name}' ended on {contract.EndDate:yyyy-MM-dd}.",
                 "ContractExpired");
-        }
-
-        if (expiredContracts.Count > 0)
-        {
-            var affectedOrganizationIds = expiredContracts
-                .Select(contract => contract.OrganizationId)
-                .Distinct()
-                .ToList();
-            var stillCoveredOrganizationIds = await _dbContext.OrganizationContracts
-                .Where(contract =>
-                    affectedOrganizationIds.Contains(contract.OrganizationId) &&
-                    contract.Status == OrganizationContractStatus.Current &&
-                    contract.EndDate >= today)
-                .Select(contract => contract.OrganizationId)
-                .Distinct()
-                .ToListAsync();
-
-            var organizationsToDeactivate = await _dbContext.Organizations
-                .Where(organization =>
-                    affectedOrganizationIds.Contains(organization.Id) &&
-                    !stillCoveredOrganizationIds.Contains(organization.Id))
-                .ToListAsync();
-            foreach (var organization in organizationsToDeactivate)
-            {
-                organization.IsActive = false;
-                organization.UpdatedAt = now;
-            }
         }
 
         var contractsNeedingNotice = new List<OrganizationContract>();
@@ -866,7 +819,8 @@ public class OrganizationService : IOrganizationService
             throw new NotFoundException("Organization", id);
         }
 
-        // Projects are shared across organizations, so only the links and org-specific contracts are removed.
+        // Soft delete: the organization and its contracts are retained for audit.
+        // Projects are shared, so only the now-deleted organization's links are removed.
         var projectLinks = await _dbContext.OrganizationProjects
             .Where(link => link.OrganizationId == id)
             .ToListAsync();
@@ -875,12 +829,26 @@ public class OrganizationService : IOrganizationService
         var contracts = await _dbContext.OrganizationContracts
             .Where(contract => contract.OrganizationId == id)
             .ToListAsync();
-        _dbContext.OrganizationContracts.RemoveRange(contracts);
+        foreach (var contract in contracts)
+        {
+            contract.IsActive = false;
+            contract.UpdatedAt = DateTime.UtcNow;
+        }
 
-        _dbContext.Organizations.Remove(organization);
+        var contacts = await _dbContext.ContactPersons
+            .Where(contact => contact.OrganizationId == id && contact.IsActive)
+            .ToListAsync();
+        foreach (var contact in contacts)
+        {
+            contact.IsActive = false;
+            contact.UpdatedAt = DateTime.UtcNow;
+        }
+
+        organization.IsActive = false;
+        organization.UpdatedAt = DateTime.UtcNow;
         await _dbContext.SaveChangesAsync();
 
-        _logger.LogInformation("Deleted Organization {OrgName} with ID {OrgId}", organization.Name, organization.Id);
+        _logger.LogInformation("Deactivated Organization {OrgName} with ID {OrgId}", organization.Name, organization.Id);
     }
 }
 

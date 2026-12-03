@@ -221,10 +221,22 @@ public class ModuleService : IModuleService
             throw new NotFoundException($"Project module with ID '{moduleId}' was not found for project '{projectId}'.");
         }
 
-        _dbContext.ProjectModules.Remove(pm);
+        // Soft delete: keep the module and its history for audit.
+        pm.IsActive = false;
+        pm.UpdatedAt = DateTime.UtcNow;
+
+        var contacts = await _dbContext.ContactPersons
+            .Where(contact => contact.ProjectModuleId == moduleId && contact.IsActive)
+            .ToListAsync();
+        foreach (var contact in contacts)
+        {
+            contact.IsActive = false;
+            contact.UpdatedAt = DateTime.UtcNow;
+        }
+
         await _dbContext.SaveChangesAsync();
 
-        _logger.LogInformation("Removed module {ModuleId} from project {ProjectId}", moduleId, projectId);
+        _logger.LogInformation("Deactivated module {ModuleId} in project {ProjectId}", moduleId, projectId);
     }
 
     #endregion

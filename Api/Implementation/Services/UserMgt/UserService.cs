@@ -140,7 +140,10 @@ public class UserService : IUserService
             throw new BadRequestException("Username is required.");
         }
 
-        var existingUsername = await _userManager.FindByNameAsync(username);
+        // Include soft-deleted users so retained records keep their unique username/email.
+        var existingUsername = await _userManager.Users
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(user => user.NormalizedUserName == username.ToUpperInvariant());
         if (existingUsername != null)
         {
             throw new BadRequestException($"A user with username '{username}' already exists.");
@@ -155,7 +158,9 @@ public class UserService : IUserService
                 throw new BadRequestException("Invalid email address format.");
             }
 
-            var existingUser = await _userManager.FindByEmailAsync(email);
+            var existingUser = await _userManager.Users
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(user => user.Email == email);
             if (existingUser != null)
             {
                 throw new BadRequestException("A user with this email address already exists.");
@@ -285,7 +290,9 @@ public class UserService : IUserService
             {
                 throw new BadRequestException("Invalid email address format.");
             }
-            var emailOwner = await _userManager.FindByEmailAsync(emailClean);
+            var emailOwner = await _userManager.Users
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(owner => owner.Email == emailClean);
             if (emailOwner != null && emailOwner.Id != id)
             {
                 throw new BadRequestException("This email address is already in use by another user.");
@@ -296,7 +303,9 @@ public class UserService : IUserService
         if (!string.IsNullOrWhiteSpace(request.UserName))
         {
             var usernameClean = request.UserName.Trim();
-            var usernameOwner = await _userManager.FindByNameAsync(usernameClean);
+            var usernameOwner = await _userManager.Users
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(owner => owner.NormalizedUserName == usernameClean.ToUpperInvariant());
             if (usernameOwner != null && usernameOwner.Id != id)
             {
                 throw new BadRequestException("This username is already in use by another user.");
@@ -406,7 +415,10 @@ public class UserService : IUserService
 
     public async Task<bool> ToggleUserStatusAsync(string id, bool isActive)
     {
-        var user = await _userManager.FindByIdAsync(id)
+        // Ignore query filters so a soft-deleted user can be reactivated.
+        var user = await _userManager.Users
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(candidate => candidate.Id == id)
             ?? throw new NotFoundException(nameof(ApplicationUser), id);
 
         user.IsActive = isActive;
@@ -560,8 +572,13 @@ public class UserService : IUserService
         const string adminUsername = "jo";
         const string adminPassword = "P@ssw0rd";
 
-        var admin = await _userManager.FindByEmailAsync(adminEmail)
-                 ?? await _userManager.FindByNameAsync(adminUsername);
+        // Ignore query filters so a deactivated admin is recovered instead of duplicated.
+        var admin = await _dbContext.Users
+                         .IgnoreQueryFilters()
+                         .FirstOrDefaultAsync(user => user.Email == adminEmail)
+                     ?? await _dbContext.Users
+                         .IgnoreQueryFilters()
+                         .FirstOrDefaultAsync(user => user.NormalizedUserName == adminUsername.ToUpperInvariant());
 
         if (admin == null)
         {

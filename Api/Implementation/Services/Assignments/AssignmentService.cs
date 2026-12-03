@@ -366,10 +366,12 @@ public class AssignmentService : IAssignmentService
             throw new NotFoundException("SupportAssignment", id);
         }
 
-        _dbContext.SupportAssignments.Remove(assignment);
+        // Soft delete: keep the assignment history for audit.
+        assignment.IsActive = false;
+        assignment.UpdatedAt = DateTime.UtcNow;
         await _dbContext.SaveChangesAsync();
 
-        _logger.LogInformation("Deleted assignment {AssignmentId}", id);
+        _logger.LogInformation("Deactivated assignment {AssignmentId}", id);
     }
 }
 

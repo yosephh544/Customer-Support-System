@@ -299,10 +299,18 @@ public class ScheduleService : IScheduleService
             throw new NotFoundException("WeeklySchedule", id);
         }
 
-        _dbContext.WeeklySchedules.Remove(schedule);
+        // Soft delete: keep the schedule and its items for audit.
+        schedule.IsActive = false;
+        schedule.UpdatedAt = DateTime.UtcNow;
+        foreach (var item in schedule.ScheduleItems)
+        {
+            item.IsActive = false;
+            item.UpdatedAt = DateTime.UtcNow;
+        }
+
         await _dbContext.SaveChangesAsync();
 
-        _logger.LogInformation("Deleted WeeklySchedule {Id}", id);
+        _logger.LogInformation("Deactivated WeeklySchedule {Id}", id);
     }
 
     public async Task<WeeklyScheduleDetailsDto> GenerateScheduleItemsAsync(Guid scheduleId)
@@ -958,10 +966,12 @@ public class ScheduleService : IScheduleService
             throw new NotFoundException("ScheduleItem", itemId);
         }
 
-        _dbContext.ScheduleItems.Remove(item);
+        // Soft delete: keep the schedule item for audit.
+        item.IsActive = false;
+        item.UpdatedAt = DateTime.UtcNow;
         await _dbContext.SaveChangesAsync();
 
-        _logger.LogInformation("Deleted ScheduleItem {ItemId}", itemId);
+        _logger.LogInformation("Deactivated ScheduleItem {ItemId}", itemId);
     }
 
     #endregion
