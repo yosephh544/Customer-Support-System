@@ -335,7 +335,7 @@ public class ScheduleService : IScheduleService
             throw new BadRequestException("No active project/module team member assignments found to generate schedule items from.");
         }
 
-        // 2. Build the cycle days and the (agent, contact, day) slots already scheduled,
+        // 2. Build the cycle days and the (agent, slot time) pairs already scheduled,
         //    so re-running the generator never duplicates a touchpoint on the same day.
         var cycleStart = schedule.WeekStartDate.Date;
         var cycleDays = new List<DateTime>();
@@ -346,7 +346,7 @@ public class ScheduleService : IScheduleService
 
         var existingSlots = schedule.ScheduleItems
             .Where(si => si.ScheduledDate.HasValue)
-            .Select(si => (si.AssignedUserId, si.ContactPersonId, Day: si.ScheduledDate!.Value.Date))
+            .Select(si => (si.AssignedUserId, Slot: si.ScheduledDate!.Value))
             .ToHashSet();
 
         var createdCount = 0;
@@ -392,21 +392,20 @@ public class ScheduleService : IScheduleService
                 continue; // No stakeholders to visit for this project/module
             }
 
-            // A contact is not visited twice on the same day, so the effective
-            // per-day count is bounded by the number of available contacts.
-            var perDay = Math.Min(dailyTarget, contacts.Count);
-            var contactIndex = 0;
-
+            // Always honour the assignment's daily target. When the target exceeds the
+            // number of contacts, the same contact is visited again later that day.
             foreach (var day in cycleDays)
             {
-                for (var slot = 0; slot < perDay; slot++)
+                var contactIndex = 0;
+                for (var slot = 0; slot < dailyTarget; slot++)
                 {
                     var contact = contacts[contactIndex % contacts.Count];
                     contactIndex++;
 
-                    if (!existingSlots.Add((assignment.UserId, contact.Id, day)))
+                    var scheduledAt = day.AddHours(configuration.TouchpointStartHour + slot);
+                    if (!existingSlots.Add((assignment.UserId, scheduledAt)))
                     {
-                        continue; // This agent already sees this contact on this day
+                        continue; // This agent already has a touchpoint at that time that day
                     }
 
                     var item = new ScheduleItem
@@ -415,7 +414,7 @@ public class ScheduleService : IScheduleService
                         WeeklyScheduleId = schedule.Id,
                         AssignedUserId = assignment.UserId,
                         ContactPersonId = contact.Id,
-                        ScheduledDate = day.AddHours(configuration.TouchpointStartHour + slot), // one hour per daily slot
+                        ScheduledDate = scheduledAt,
                         Status = ScheduleItemStatus.Pending,
                         Notes = null,
                         CreatedAt = DateTime.UtcNow

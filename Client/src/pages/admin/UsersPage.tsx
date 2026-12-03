@@ -106,10 +106,40 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
   const [passwordFormError, setPasswordFormError] = useState<{ message: string; details?: string[] } | null>(null);
   const [isPasswordSubmitting, setIsPasswordSubmitting] = useState(false);
 
+  // Module heads may only see users whose role belongs to their own module.
+  const scopeRoles = moduleScope ? USER_MODULE_ROLES[moduleScope] : null;
+  const isInScope = (u: UserProfile) => !scopeRoles || scopeRoles.includes(toUserRole(u.role));
+
   const loadUsers = async () => {
     setIsLoading(true);
     setPageError(null);
     try {
+      if (scopeRoles) {
+        // Fetch the whole filtered directory and scope it locally, so a module head
+        // never sees users outside their module even if the API ignores the restriction.
+        const allUsers: UserProfile[] = [];
+        let pageNumber = 1;
+        let serverTotal = 0;
+        do {
+          const res = await usersApi.getUsers({
+            pageNumber,
+            pageSize: 100,
+            searchTerm,
+            role: filterRole || undefined,
+          });
+          const items = res.items || [];
+          allUsers.push(...items);
+          serverTotal = res.totalCount || 0;
+          if (items.length === 0) break;
+          pageNumber += 1;
+        } while (allUsers.length < serverTotal && pageNumber <= 50);
+
+        const inScope = allUsers.filter(isInScope);
+        setUsers(inScope.slice((page - 1) * pageSize, page * pageSize));
+        setTotalCount(inScope.length);
+        return;
+      }
+
       const res = await usersApi.getUsers({
         pageNumber: page,
         pageSize,
@@ -130,7 +160,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
 
   useEffect(() => {
     loadUsers();
-  }, [page, pageSize, searchTerm, filterRole]);
+  }, [page, pageSize, searchTerm, filterRole, moduleScope]);
 
   useEffect(() => {
     if (readOnly || moduleScope) return;

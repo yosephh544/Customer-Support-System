@@ -7,6 +7,9 @@ const EMAIL_REGEX = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-
 
 // Phone characters allowed: digits, spaces, dashes, parentheses, and leading '+'
 const PHONE_CHARS_REGEX = /^\+?[0-9\s\-()]+$/;
+// Ethiopian mobile formats: local 09XXXXXXXX or international +2519XXXXXXXX
+const ETHIOPIAN_LOCAL_DIGITS_REGEX = /^09\d{8}$/;
+const ETHIOPIAN_INTL_DIGITS_REGEX = /^2519\d{8}$/;
 
 /**
  * Checks if an email string is well-formed.
@@ -32,47 +35,31 @@ export function validateEmail(email?: string | null, required: boolean = false):
 }
 
 /**
- * Checks if a phone number consists only of valid phone characters and respects digit limits:
- * - Max 10 digits when starting with 09
- * - Max 12 digits when starting with 251
- * - 7 to 15 digits for general international numbers
+ * Checks if a phone number is a valid Ethiopian mobile number:
+ * - Local format: 09 followed by 8 digits (10 digits total)
+ * - International format: +2519 followed by 8 digits (12 digits total)
  */
 export function isValidPhone(phone: string): boolean {
   if (!phone) return false;
   const trimmed = phone.trim();
   if (!PHONE_CHARS_REGEX.test(trimmed)) return false;
   const digits = trimmed.replace(/\D/g, '');
-
-  if (digits.startsWith('09')) {
-    return digits.length >= 9 && digits.length <= 10;
-  }
-  if (digits.startsWith('251')) {
-    return digits.length >= 11 && digits.length <= 12;
-  }
-  return digits.length >= 7 && digits.length <= 15;
+  return trimmed.startsWith('+')
+    ? ETHIOPIAN_INTL_DIGITS_REGEX.test(digits)
+    : ETHIOPIAN_LOCAL_DIGITS_REGEX.test(digits);
 }
 
 /**
- * Enforces digit limits on phone number input strings in real time:
- * - Prevents exceeding 10 digits when starting with 09
- * - Prevents exceeding 12 digits when starting with 251
+ * Normalizes phone input to digits with an optional leading '+', capping the
+ * length so the 09* (local) and +251* (international) formats cannot overflow.
  */
 export function sanitizePhoneInput(value: string): string {
   if (!value) return '';
   const trimmedStart = value.trimStart();
   const hasLeadingPlus = trimmedStart.startsWith('+');
-  // Digits plus the allowed separators; every other character is rejected as typed.
-  const body = (hasLeadingPlus ? trimmedStart.slice(1) : value).replace(/[^0-9\s\-()]/g, '');
-  const digits = body.replace(/\D/g, '');
-
-  if (digits.startsWith('09')) {
-    return digits.slice(0, 10);
-  }
-  if (digits.startsWith('251')) {
-    const limited = digits.slice(0, 12);
-    return hasLeadingPlus ? `+${limited}` : limited;
-  }
-  return hasLeadingPlus ? `+${body}` : body;
+  const digits = (hasLeadingPlus ? trimmedStart.slice(1) : trimmedStart).replace(/\D/g, '');
+  const capped = digits.startsWith('09') ? digits.slice(0, 10) : digits.slice(0, 12);
+  return hasLeadingPlus ? `+${capped}` : capped;
 }
 
 /**
@@ -84,41 +71,29 @@ export function validatePhone(phone?: string | null, required: boolean = false):
     return required ? 'Phone number is required.' : null;
   }
 
-  // Check for invalid characters (letters, symbols)
   if (!PHONE_CHARS_REGEX.test(value)) {
     return 'Phone number can only contain digits, spaces, hyphens, and an optional leading "+".';
   }
 
-  // Count total digits
   const digits = value.replace(/\D/g, '');
+  if (!digits) {
+    return 'Enter a valid Ethiopian phone number (09XXXXXXXX or +2519XXXXXXXX).';
+  }
+
+  if (value.startsWith('+')) {
+    if (!ETHIOPIAN_INTL_DIGITS_REGEX.test(digits)) {
+      return 'International numbers must use +2519 followed by 8 digits (e.g., +251912345678).';
+    }
+    return null;
+  }
 
   if (digits.startsWith('09')) {
-    if (digits.length > 10) {
-      return 'Phone number starting with 09 cannot exceed 10 digits.';
-    }
-    if (digits.length < 9) {
-      return 'Phone number starting with 09 is incomplete.';
+    if (!ETHIOPIAN_LOCAL_DIGITS_REGEX.test(digits)) {
+      return 'Phone numbers starting with 09 must have exactly 10 digits (e.g., 0912345678).';
     }
     return null;
   }
 
-  if (digits.startsWith('251')) {
-    if (digits.length > 12) {
-      return 'Phone number starting with 251 cannot exceed 12 digits.';
-    }
-    if (digits.length < 11) {
-      return 'Phone number starting with 251 is incomplete.';
-    }
-    return null;
-  }
-
-  if (digits.length < 7) {
-    return 'Phone number is too short.';
-  }
-  if (digits.length > 15) {
-    return 'Phone number is too long (maximum 15 digits allowed).';
-  }
-
-  return null;
+  return 'Enter a valid Ethiopian phone number: 09XXXXXXXX or +2519XXXXXXXX.';
 }
 
