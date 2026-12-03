@@ -26,9 +26,13 @@ import { exportToPdf } from '../../utils/exportUtils';
 import type { Organization, UserProfile } from '../../types';
 import {
   UserRole,
+  USER_MODULE_OPTIONS,
+  USER_MODULE_ROLES,
   USER_ROLE_OPTIONS,
   UserRoleLabels,
   toUserRole,
+  userModuleForRole,
+  type UserModule,
 } from '../../types';
 import { validateEmail, validatePhone, sanitizePhoneInput } from '../../utils/validation';
 
@@ -65,6 +69,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
   const [phone, setPhone] = useState('');
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [module, setModule] = useState<UserModule>('support');
   const [role, setRole] = useState<UserRole>(UserRole.SupportAgent);
   const [organizationId, setOrganizationId] = useState('');
   const [formError, setFormError] = useState<{ message: string; details?: string[] } | null>(null);
@@ -79,6 +84,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
   const [editPhone, setEditPhone] = useState('');
   const [editPhoneError, setEditPhoneError] = useState<string | null>(null);
   const [editEmailError, setEditEmailError] = useState<string | null>(null);
+  const [editModule, setEditModule] = useState<UserModule>('support');
   const [editRole, setEditRole] = useState<UserRole>(UserRole.SupportAgent);
   const [editOrganizationId, setEditOrganizationId] = useState('');
   const [editPassword, setEditPassword] = useState('');
@@ -237,6 +243,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
       setEmailError(null);
       setPassword('P@ssw0rd');
       setShowAddPassword(false);
+      setModule('support');
       setRole(UserRole.SupportAgent);
       setOrganizationId('');
       loadUsers();
@@ -259,7 +266,9 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
     setEditPhone(u.phoneNumber || '');
     setEditPhoneError(null);
     setEditEmailError(null);
-    setEditRole(toUserRole(u.role));
+    const existingRole = toUserRole(u.role);
+    setEditModule(userModuleForRole(existingRole));
+    setEditRole(existingRole);
     setEditOrganizationId(u.organizationId || '');
     setEditPassword('');
     setShowEditPassword(false);
@@ -758,13 +767,26 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
               }
             />
             <Select
+              label="Module"
+              value={module}
+              onChange={(e) => {
+                const nextModule = e.target.value as UserModule;
+                setModule(nextModule);
+                setRole(USER_MODULE_ROLES[nextModule][0]);
+                setOrganizationId('');
+              }}
+              options={USER_MODULE_OPTIONS}
+            />
+            <Select
               label="System Role"
               value={role}
               onChange={(e) => {
                 setRole(Number(e.target.value) as UserRole);
-                setOrganizationId('');
               }}
-              options={USER_ROLE_OPTIONS}
+              options={USER_MODULE_ROLES[module].map((moduleRole) => ({
+                value: moduleRole,
+                label: UserRoleLabels[moduleRole],
+              }))}
             />
             {role === UserRole.Customer && (
               <div className="user-form-full">
@@ -887,10 +909,26 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
             </div>
             <div className="user-form-full">
               <Select
+                label="Module"
+                value={editModule}
+                onChange={(e) => {
+                  const nextModule = e.target.value as UserModule;
+                  setEditModule(nextModule);
+                  setEditRole(USER_MODULE_ROLES[nextModule][0]);
+                  setEditOrganizationId('');
+                }}
+                options={USER_MODULE_OPTIONS}
+              />
+            </div>
+            <div className="user-form-full">
+              <Select
                 label="System Role"
                 value={editRole}
                 onChange={(e) => setEditRole(Number(e.target.value) as UserRole)}
-                options={USER_ROLE_OPTIONS}
+                options={USER_MODULE_ROLES[editModule].map((moduleRole) => ({
+                  value: moduleRole,
+                  label: UserRoleLabels[moduleRole],
+                }))}
               />
             </div>
             {(editRole === UserRole.Customer || !!editingUser?.organizationId) && (
