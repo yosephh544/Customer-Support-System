@@ -2,6 +2,7 @@ using Api.Authorization;
 using Implementation.DTO.Commercial;
 using Implementation.DTO.Common;
 using Implementation.Interfaces.Commercial;
+using Infrustructure.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,6 +19,16 @@ public class CampaignsController : ControllerBase
     {
         _campaignService = campaignService;
     }
+
+    // Campaign creation and removal belong to the marketing head; the team updates progress.
+    private bool CanManageCampaigns =>
+        User.IsInRole(nameof(UserRole.MarketingHead)) ||
+        User.IsInRole(nameof(UserRole.Admin)) ||
+        User.IsInRole(nameof(UserRole.Director));
+
+    private ObjectResult Forbidden(string message) =>
+        StatusCode(StatusCodes.Status403Forbidden,
+            ApiResponse.Fail(message, statusCode: StatusCodes.Status403Forbidden));
 
     [HttpGet]
     [HasPermission("Commercial.View")]
@@ -44,6 +55,11 @@ public class CampaignsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateCampaign([FromBody] CreateCampaignDto request)
     {
+        if (!CanManageCampaigns)
+        {
+            return Forbidden("Only the marketing head can launch new campaigns.");
+        }
+
         var result = await _campaignService.CreateCampaignAsync(request);
         return StatusCode(StatusCodes.Status201Created,
             ApiResponse<CampaignDto>.SuccessResult(result, "Campaign created successfully.", StatusCodes.Status201Created));
@@ -66,6 +82,11 @@ public class CampaignsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteCampaign(Guid id)
     {
+        if (!CanManageCampaigns)
+        {
+            return Forbidden("Only the marketing head can remove campaigns.");
+        }
+
         await _campaignService.DeleteCampaignAsync(id);
         return Ok(ApiResponse.Ok("Campaign deleted successfully."));
     }

@@ -74,8 +74,11 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 .AddDefaultTokenProviders();
 
 // 3. JWT & Encryption Configuration
+// The signing secret is never stored in source. Supply it through the JwtSettings__SecretKey
+// environment variable (or user secrets in development). Startup fails if it is missing or weak.
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.SectionName));
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>() ?? new JwtSettings();
+ValidateJwtSecret(jwtSettings.SecretKey, builder.Environment);
 SecurityHelper.Initialize(jwtSettings.SecretKey);
 
 builder.Services.AddAuthentication(options =>
@@ -223,7 +226,9 @@ using (var scope = app.Services.CreateScope())
     var roleService = scope.ServiceProvider.GetRequiredService<IRoleService>();
     await roleService.EnsureDefaultRolesAsync();
     var userService = scope.ServiceProvider.GetRequiredService<IUserService>();
-    await userService.EnsureAdminUserAsync();
+    var bootstrapAdmin = builder.Configuration.GetSection(BootstrapAdminSettings.SectionName).Get<BootstrapAdminSettings>()
+                         ?? new BootstrapAdminSettings();
+    await userService.EnsureAdminUserAsync(bootstrapAdmin);
 }
 
 // 9. Security Headers & Global Exception Handling Middleware
@@ -241,6 +246,12 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+if (!app.Environment.IsDevelopment())
+{
+    // Tell browsers to use HTTPS only for this host (Strict-Transport-Security header).
+    app.UseHsts();
+}
+
 app.UseHttpsRedirection();
 
 app.UseCors("AllowClientApp");
@@ -251,3 +262,36 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+static void ValidateJwtSecret(string? secretKey, IHostEnvironment environment)
+{
+    // Secrets that have been committed to source control at some point. They must never sign tokens.
+    string[] knownExposedSecrets =
+    {
+        "CustomerSupportSystem_SuperSecretKey_2026!@#$%^&*()_+SecureKey12345"
+    };
+
+    if (string.IsNullOrWhiteSpace(secretKey))
+    {
+        throw new InvalidOperationException(
+            "JwtSettings:SecretKey is not configured. Set the JwtSettings__SecretKey environment variable " +
+            "(or 'dotnet user-secrets set JwtSettings:SecretKey <value>' in development) to a random value of at least 32 bytes.");
+    }
+
+    if (Encoding.UTF8.GetByteCount(secretKey) < 32)
+    {
+        throw new InvalidOperationException("JwtSettings:SecretKey must be at least 32 bytes long.");
+    }
+
+    if (knownExposedSecrets.Contains(secretKey))
+    {
+        throw new InvalidOperationException(
+            "JwtSettings:SecretKey is a value that was committed to source control. Generate a new random secret.");
+    }
+
+    if (!environment.IsDevelopment() && secretKey.StartsWith("dev-only-", StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException(
+            "The development JWT secret from appsettings.Development.json cannot be used outside Development.");
+    }
+}

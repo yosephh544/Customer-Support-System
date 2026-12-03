@@ -14,4 +14,4 @@ export const environment = {
  * Public URL the application is accessed from in production.
  * Used to build absolute links in emails, notifications, and frontend redirects.
  */
-export const clientBaseUrl = 'http://196.190.251.194:6061';
+export const clientBaseUrl = 'https://196.190.251.194:6061';

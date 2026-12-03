@@ -1,5 +1,6 @@
 using Implementation.DTO.Common;
 using Implementation.DTO.UserMgt;
+using Implementation.Helpers;
 
 namespace Implementation.Interfaces.UserMgt;
 
@@ -13,6 +14,6 @@ public interface IUserService
     Task<bool> ToggleUserStatusAsync(string id, bool isActive);
     Task<UserDetailsDto> UpdateUserRolesAsync(string id, UpdateUserRolesDto request);
     Task DeleteUserAsync(string id);
-    Task EnsureAdminUserAsync();
+    Task EnsureAdminUserAsync(BootstrapAdminSettings settings);
 }
 

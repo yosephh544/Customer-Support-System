@@ -95,8 +95,8 @@ const matrixData: MatrixSection[] = [
     category: 'Marketing & Commercial',
     permissions: [
       { name: 'View Commercial Suite', id: 'Commercial.View', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.Sales, UserRole.SocialMedia, UserRole.CustomerRelations] },
-      { name: 'Manage Campaigns & Leads', id: 'Commercial.Manage', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.Sales, UserRole.SocialMedia, UserRole.CustomerRelations] },
-      { name: 'Convert Won Opportunities', id: 'Commercial.Convert', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.Sales] },
+      { name: 'Update Campaigns & Assigned Leads', id: 'Commercial.Manage', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.Sales, UserRole.SocialMedia, UserRole.CustomerRelations] },
+      { name: 'Convert Won Opportunities', id: 'Commercial.Convert', granted: [UserRole.Admin, UserRole.Director, UserRole.MarketingHead, UserRole.Sales, UserRole.CustomerRelations] },
     ],
   },
   {

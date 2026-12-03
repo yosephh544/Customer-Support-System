@@ -97,6 +97,8 @@ public class LeadService : ILeadService
                 throw new BadRequestException("Referenced campaign not found.");
         }
 
+        await ValidateAssigneeAsync(request.AssignedSalesUserId);
+
         var lead = new Lead
         {
             FullName = request.FullName.Trim(),
@@ -117,6 +119,8 @@ public class LeadService : ILeadService
         _context.Leads.Add(lead);
         await _context.SaveChangesAsync();
 
+        await NotifyAssigneeAsync(lead.AssignedSalesUserId, lead);
+
         return await GetLeadByIdAsync(lead.Id);
     }
 
@@ -125,6 +129,12 @@ public class LeadService : ILeadService
         var lead = await _context.Leads.FindAsync(id);
         if (lead == null)
             throw new NotFoundException("Lead not found.");
+
+        var previousAssignee = lead.AssignedSalesUserId;
+        if (!string.Equals(previousAssignee, request.AssignedSalesUserId, StringComparison.OrdinalIgnoreCase))
+        {
+            await ValidateAssigneeAsync(request.AssignedSalesUserId);
+        }
 
         lead.FullName = request.FullName.Trim();
         lead.OrganizationName = request.OrganizationName.Trim();
@@ -142,6 +152,11 @@ public class LeadService : ILeadService
         lead.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
+
+        if (!string.Equals(previousAssignee, lead.AssignedSalesUserId, StringComparison.OrdinalIgnoreCase))
+        {
+            await NotifyAssigneeAsync(lead.AssignedSalesUserId, lead);
+        }
 
         return await GetLeadByIdAsync(lead.Id);
     }
@@ -389,9 +404,15 @@ public class LeadService : ILeadService
         }));
     }
 
-    public async Task<LeadPipelineSummaryDto> GetPipelineSummaryAsync()
+    public async Task<LeadPipelineSummaryDto> GetPipelineSummaryAsync(string? assignedSalesUserId = null)
     {
-        var allLeads = await _context.Leads.AsNoTracking().ToListAsync();
+        var leadsQuery = _context.Leads.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(assignedSalesUserId))
+        {
+            leadsQuery = leadsQuery.Where(l => l.AssignedSalesUserId == assignedSalesUserId);
+        }
+
+        var allLeads = await leadsQuery.ToListAsync();
 
         int total = allLeads.Count;
         decimal totalPipelineVal = allLeads.Where(l => l.Stage != LeadStage.Lost).Sum(l => l.EstimatedValueETB);
@@ -416,6 +437,42 @@ public class LeadService : ILeadService
             StageValuesETB = stageValues,
             SourceDistribution = sourceDist
         };
+    }
+
+    private async Task ValidateAssigneeAsync(string? assigneeUserId)
+    {
+        if (string.IsNullOrWhiteSpace(assigneeUserId))
+            return;
+
+        var assignee = await _context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == assigneeUserId);
+
+        if (assignee == null || !assignee.IsActive ||
+            (assignee.Role != UserRole.Sales && assignee.Role != UserRole.CustomerRelations))
+        {
+            throw new BadRequestException("Leads can only be assigned to an active Sales or Customer Relations user.");
+        }
+    }
+
+    private async Task NotifyAssigneeAsync(string? assigneeUserId, Lead lead)
+    {
+        if (string.IsNullOrWhiteSpace(assigneeUserId))
+            return;
+
+        try
+        {
+            await _notificationService.CreateNotificationAsync(
+                assigneeUserId,
+                "New Lead Assigned",
+                $"You have been assigned '{lead.OrganizationName}' ({lead.FullName}) in the commercial pipeline.",
+                "LeadAssignment",
+                lead.Id.ToString());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to notify assignee {UserId} for lead {LeadId}", assigneeUserId, lead.Id);
+        }
     }
 
     private static LeadDto MapToDto(Lead l)

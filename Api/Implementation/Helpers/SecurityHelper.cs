@@ -10,19 +10,29 @@ public static class SecurityHelper
     private static readonly Regex ScriptTagRegex = new(@"<script[^>]*>[\s\S]*?</script>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex HtmlTagRegex = new(@"<[^>]+>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    // Default 256-bit AES master key derived via SHA-256 (overridable via Initialize)
-    private static byte[] _masterKey = SHA256.HashData(Encoding.UTF8.GetBytes("CustomerSupportSystem_SuperSecretKey_2026!@#$%^&*()_+SecureKey12345"));
+    // 256-bit AES key for payload encryption. There is deliberately no built-in default:
+    // it must be set from configuration at startup through Initialize.
+    private static byte[]? _masterKey;
+
+    private const string PayloadKeyPurpose = "CustomerSupportSystem.PayloadEncryption.v1";
 
     /// <summary>
-    /// Initializes master encryption key from configuration.
+    /// Initializes the payload encryption key from a configured secret.
+    /// The key is derived with HMAC-SHA256 under a fixed purpose label, so it is never the same
+    /// key material that signs JWTs even when both come from the same configured secret.
     /// </summary>
     public static void Initialize(string? secretKey)
     {
-        if (!string.IsNullOrWhiteSpace(secretKey))
+        if (string.IsNullOrWhiteSpace(secretKey))
         {
-            _masterKey = SHA256.HashData(Encoding.UTF8.GetBytes(secretKey));
+            throw new InvalidOperationException("A secret is required to initialize payload encryption.");
         }
+
+        _masterKey = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secretKey), Encoding.UTF8.GetBytes(PayloadKeyPurpose));
     }
+
+    private static byte[] MasterKey =>
+        _masterKey ?? throw new InvalidOperationException("SecurityHelper.Initialize must be called at startup before encrypting or decrypting.");
 
     /// <summary>
     /// Encrypts a plain text string (e.g. permission or sensitive payload) using AES-256-CBC with a random IV.
@@ -36,7 +46,7 @@ public static class SecurityHelper
         }
 
         using var aes = Aes.Create();
-        aes.Key = _masterKey;
+        aes.Key = MasterKey;
         aes.GenerateIV();
         var iv = aes.IV;
 
@@ -76,7 +86,7 @@ public static class SecurityHelper
         Array.Copy(fullBytes, 16, cipherBytes, 0, cipherBytes.Length);
 
         using var aes = Aes.Create();
-        aes.Key = _masterKey;
+        aes.Key = MasterKey;
         aes.IV = iv;
 
         using var decryptor = aes.CreateDecryptor(aes.Key, aes.IV);

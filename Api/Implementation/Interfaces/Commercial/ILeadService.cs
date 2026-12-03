@@ -16,5 +16,5 @@ public interface ILeadService
         ConvertLeadDto request,
         ContractDocumentData contractDocument,
         string? currentUserId);
-    Task<LeadPipelineSummaryDto> GetPipelineSummaryAsync();
+    Task<LeadPipelineSummaryDto> GetPipelineSummaryAsync(string? assignedSalesUserId = null);
 }

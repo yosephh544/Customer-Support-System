@@ -4,6 +4,7 @@ using Api.Helpers;
 using Implementation.DTO.Commercial;
 using Implementation.DTO.Common;
 using Implementation.Interfaces.Commercial;
+using Infrustructure.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -23,11 +24,30 @@ public class LeadsController : ControllerBase
 
     private string? CurrentUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
+    // Sales and Customer Relations work only the leads assigned to them.
+    private bool RestrictedToOwnLeads =>
+        User.IsInRole(nameof(UserRole.Sales)) || User.IsInRole(nameof(UserRole.CustomerRelations));
+
+    // Heads (and admins/directors) own the pipeline: creating, assigning, and full edits.
+    private bool CanManagePipeline =>
+        User.IsInRole(nameof(UserRole.MarketingHead)) ||
+        User.IsInRole(nameof(UserRole.Admin)) ||
+        User.IsInRole(nameof(UserRole.Director));
+
+    private ObjectResult Forbidden(string message) =>
+        StatusCode(StatusCodes.Status403Forbidden,
+            ApiResponse.Fail(message, statusCode: StatusCodes.Status403Forbidden));
+
     [HttpGet]
     [HasPermission("Commercial.View")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<LeadDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetLeads([FromQuery] LeadFilterRequest filter)
     {
+        if (RestrictedToOwnLeads)
+        {
+            filter.AssignedSalesUserId = CurrentUserId;
+        }
+
         var result = await _leadService.GetLeadsAsync(filter);
         return Ok(ApiResponse<PagedResult<LeadDto>>.SuccessResult(result));
     }
@@ -37,7 +57,7 @@ public class LeadsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<LeadPipelineSummaryDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPipelineSummary()
     {
-        var result = await _leadService.GetPipelineSummaryAsync();
+        var result = await _leadService.GetPipelineSummaryAsync(RestrictedToOwnLeads ? CurrentUserId : null);
         return Ok(ApiResponse<LeadPipelineSummaryDto>.SuccessResult(result));
     }
 
@@ -48,6 +68,13 @@ public class LeadsController : ControllerBase
     public async Task<IActionResult> GetLeadById(Guid id)
     {
         var result = await _leadService.GetLeadByIdAsync(id);
+
+        if (RestrictedToOwnLeads &&
+            !string.Equals(result.AssignedSalesUserId, CurrentUserId, StringComparison.OrdinalIgnoreCase))
+        {
+            return Forbidden("You can only view leads assigned to you.");
+        }
+
         return Ok(ApiResponse<LeadDto>.SuccessResult(result));
     }
 
@@ -57,6 +84,11 @@ public class LeadsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateLead([FromBody] CreateLeadDto request)
     {
+        if (!CanManagePipeline)
+        {
+            return Forbidden("Only the marketing head can register new commercial opportunities.");
+        }
+
         var result = await _leadService.CreateLeadAsync(request, CurrentUserId);
         return StatusCode(StatusCodes.Status201Created,
             ApiResponse<LeadDto>.SuccessResult(result, "Lead registered successfully.", StatusCodes.Status201Created));
@@ -69,6 +101,23 @@ public class LeadsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateLead(Guid id, [FromBody] UpdateLeadDto request)
     {
+        if (!CanManagePipeline)
+        {
+            if (!RestrictedToOwnLeads)
+            {
+                return Forbidden("You do not have permission to update commercial leads.");
+            }
+
+            var existing = await _leadService.GetLeadByIdAsync(id);
+            if (!string.Equals(existing.AssignedSalesUserId, CurrentUserId, StringComparison.OrdinalIgnoreCase))
+            {
+                return Forbidden("You can only update leads assigned to you.");
+            }
+
+            // Assignment changes remain a head responsibility.
+            request.AssignedSalesUserId = existing.AssignedSalesUserId;
+        }
+
         var result = await _leadService.UpdateLeadAsync(id, request, CurrentUserId);
         return Ok(ApiResponse<LeadDto>.SuccessResult(result, "Lead details updated successfully."));
     }
@@ -85,6 +134,15 @@ public class LeadsController : ControllerBase
         [FromForm] ConvertLeadDto request,
         [FromForm] IFormFile? contractDocument)
     {
+        if (RestrictedToOwnLeads)
+        {
+            var existing = await _leadService.GetLeadByIdAsync(id);
+            if (!string.Equals(existing.AssignedSalesUserId, CurrentUserId, StringComparison.OrdinalIgnoreCase))
+            {
+                return Forbidden("You can only convert leads assigned to you.");
+            }
+        }
+
         var document = await ContractDocumentReader.ReadAsync(contractDocument);
         var result = await _leadService.ConvertLeadToClientAsync(id, request, document, CurrentUserId);
         return Ok(ApiResponse<ConvertLeadResultDto>.SuccessResult(result, "Lead converted into active Customer Organization & Project successfully."));

@@ -579,84 +579,64 @@ public class UserService : IUserService
         _logger.LogInformation("User '{UserId}' deactivated (soft-deleted).", user.Id);
     }
 
-    public async Task EnsureAdminUserAsync()
+    public async Task EnsureAdminUserAsync(BootstrapAdminSettings settings)
     {
-        const string adminEmail = "joz@gmail.com";
-        const string adminUsername = "jo";
-        const string adminPassword = "P@ssw0rd";
-
-        // Ignore query filters so a deactivated admin is recovered instead of duplicated.
-        var admin = await _dbContext.Users
-                         .IgnoreQueryFilters()
-                         .FirstOrDefaultAsync(user => user.Email == adminEmail)
-                     ?? await _dbContext.Users
-                         .IgnoreQueryFilters()
-                         .FirstOrDefaultAsync(user => user.NormalizedUserName == adminUsername.ToUpperInvariant());
-
-        if (admin == null)
+        // Seed an administrator only on a database that has no active Admin.
+        // Existing accounts are never modified here: no password resets, re-activation or re-promotion.
+        var hasActiveAdmin = await _dbContext.Users
+            .IgnoreQueryFilters()
+            .AnyAsync(user => user.Role == UserRole.Admin && user.IsActive);
+        if (hasActiveAdmin)
         {
-            admin = new ApplicationUser
-            {
-                UserName = adminUsername,
-                Email = adminEmail,
-                EmailConfirmed = true,
-                FullName = "System Admin",
-                Role = UserRole.Admin,
-                CreatedAt = DateTime.UtcNow,
-                IsActive = true
-            };
-
-            var createResult = await _userManager.CreateAsync(admin, adminPassword);
-            if (!createResult.Succeeded)
-            {
-                var errors = string.Join(", ", createResult.Errors.Select(e => e.Description));
-                _logger.LogError("Failed to seed admin user: {Errors}", errors);
-                return;
-            }
-
-            _logger.LogInformation("Seeded default admin user '{Username}' ({Email}) successfully.", adminUsername, adminEmail);
-        }
-        else
-        {
-            // Ensure properties are properly set
-            bool modified = false;
-            if (admin.Role != UserRole.Admin)
-            {
-                admin.Role = UserRole.Admin;
-                modified = true;
-            }
-            if (!admin.IsActive)
-            {
-                admin.IsActive = true;
-                modified = true;
-            }
-            if (admin.UserName != adminUsername)
-            {
-                admin.UserName = adminUsername;
-                modified = true;
-            }
-            if (modified)
-            {
-                await _userManager.UpdateAsync(admin);
-            }
-
-            // Ensure password matches
-            if (!await _userManager.CheckPasswordAsync(admin, adminPassword))
-            {
-                var token = await _userManager.GeneratePasswordResetTokenAsync(admin);
-                await _userManager.ResetPasswordAsync(admin, token, adminPassword);
-                _logger.LogInformation("Reset admin password for '{Username}'.", adminUsername);
-            }
+            return;
         }
 
-        // Admin permissions are governed strictly by the Admin role in permissions.json (Users and Organizations management only; no scheduling or assignments)
-        var existingClaims = await _userManager.GetClaimsAsync(admin);
-        var permClaims = existingClaims.Where(c => c.Type == "Permission").ToList();
-        if (permClaims.Any())
+        if (string.IsNullOrWhiteSpace(settings.UserName) ||
+            string.IsNullOrWhiteSpace(settings.Email) ||
+            string.IsNullOrWhiteSpace(settings.Password))
         {
-            await _userManager.RemoveClaimsAsync(admin, permClaims);
-            _logger.LogInformation("Cleared legacy direct claims for admin user '{Username}' to enforce role-based permissions.", adminUsername);
+            _logger.LogWarning(
+                "No active Admin user exists. Set BootstrapAdmin__UserName, BootstrapAdmin__Email and BootstrapAdmin__Password " +
+                "(environment variables or user secrets) and restart to create the first administrator.");
+            return;
         }
+
+        var userName = settings.UserName.Trim();
+        var email = settings.Email.Trim();
+        var taken = await _dbContext.Users
+            .IgnoreQueryFilters()
+            .AnyAsync(user => user.NormalizedUserName == userName.ToUpperInvariant() || user.Email == email);
+        if (taken)
+        {
+            _logger.LogError(
+                "Bootstrap admin was not created: username '{Username}' or e-mail '{Email}' already belongs to an existing account. " +
+                "Promote or re-activate that account manually, or choose different bootstrap credentials.",
+                userName, email);
+            return;
+        }
+
+        var admin = new ApplicationUser
+        {
+            UserName = userName,
+            Email = email,
+            EmailConfirmed = true,
+            FullName = string.IsNullOrWhiteSpace(settings.FullName) ? "System Admin" : settings.FullName.Trim(),
+            Role = UserRole.Admin,
+            CreatedAt = DateTime.UtcNow,
+            IsActive = true
+        };
+
+        var createResult = await _userManager.CreateAsync(admin, settings.Password);
+        if (!createResult.Succeeded)
+        {
+            var errors = string.Join(", ", createResult.Errors.Select(e => e.Description));
+            _logger.LogError("Failed to create bootstrap admin user: {Errors}", errors);
+            return;
+        }
+
+        _logger.LogWarning(
+            "Created bootstrap admin '{Username}'. Remove the BootstrapAdmin settings now and change this password after first sign-in.",
+            userName);
     }
 }
 

@@ -26,4 +26,4 @@ export const environment = {
  */
 export const clientBaseUrl =
   import.meta.env.VITE_CLIENT_BASE_URL ||
-  (isProd ? 'http://196.190.251.194:6061' : 'http://localhost:5173');
+  (isProd ? 'https://196.190.251.194:6061' : 'http://localhost:5173');

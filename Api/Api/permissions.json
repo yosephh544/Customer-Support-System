@@ -223,7 +223,8 @@
       "ServiceCatalog.View",
       "Projects.View",
       "Commercial.View",
-      "Commercial.Manage"
+      "Commercial.Manage",
+      "Commercial.Convert"
     ],
     "SupportHead": [
       "Users.View",

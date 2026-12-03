@@ -8,6 +8,7 @@ import { Pagination } from '../../components/common/Pagination';
 import { ConvertLeadModal } from '../../components/commercial/ConvertLeadModal';
 import { CreateLeadModal } from '../../components/commercial/CreateLeadModal';
 import { CreateCampaignModal } from '../../components/commercial/CreateCampaignModal';
+import { UpdateCampaignModal } from '../../components/commercial/UpdateCampaignModal';
 import { BuildingIcon, MessageSquareIcon } from '../../components/icons/Icons';
 import { useAuth } from '../../context/AuthContext';
 import type {
@@ -23,7 +24,21 @@ import { UserRole } from '../../types';
 
 export const CommercialPipelinePage: React.FC = () => {
   const { role } = useAuth();
-  const canAssignLeads = role === UserRole.MarketingHead || role === UserRole.Admin || role === UserRole.Director;
+  // Heads and oversight roles own pipeline creation and rep assignment.
+  const canManagePipeline = role === UserRole.MarketingHead || role === UserRole.Admin || role === UserRole.Director;
+  const canAssignLeads = canManagePipeline;
+  // Sales and Customer Relations work only the leads assigned to them.
+  const worksAssignedLeads = role === UserRole.Sales || role === UserRole.CustomerRelations;
+  // Lead stage edits and conversion: pipeline managers and assigned-lead reps only.
+  const canWorkLeads = canManagePipeline || worksAssignedLeads;
+  // Campaign execution updates are open to the whole marketing team.
+  const canUpdateCampaigns =
+    role === UserRole.MarketingHead ||
+    role === UserRole.Sales ||
+    role === UserRole.SocialMedia ||
+    role === UserRole.CustomerRelations ||
+    role === UserRole.Admin ||
+    role === UserRole.Director;
   const [activeTab, setActiveTab] = useState<'pipeline' | 'campaigns' | 'gateway'>('pipeline');
 
   // Leads state
@@ -58,6 +73,7 @@ export const CommercialPipelinePage: React.FC = () => {
   const [isConvertOpen, setIsConvertOpen] = useState(false);
   const [isCreateLeadOpen, setIsCreateLeadOpen] = useState(false);
   const [isCreateCampaignOpen, setIsCreateCampaignOpen] = useState(false);
+  const [selectedCampaignForEdit, setSelectedCampaignForEdit] = useState<Campaign | null>(null);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -119,8 +135,13 @@ export const CommercialPipelinePage: React.FC = () => {
   const loadSalesReps = async () => {
     if (!canAssignLeads) return;
     try {
-      const res = await usersApi.getUsers({ pageSize: 100, role: 'Sales' });
-      setSalesReps(res.items || []);
+      // Leads can be handed to Sales representatives or Customer Relations officers.
+      const [salesRes, relationsRes] = await Promise.all([
+        usersApi.getUsers({ pageSize: 100, role: 'Sales' }),
+        usersApi.getUsers({ pageSize: 100, role: 'CustomerRelations' }),
+      ]);
+      const reps = [...(salesRes.items || []), ...(relationsRes.items || [])];
+      setSalesReps(reps.filter((rep) => rep.isActive));
     } catch {
       // Non-critical
     }
@@ -252,14 +273,19 @@ export const CommercialPipelinePage: React.FC = () => {
           <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
             Marketing campaigns, ETB opportunity pipeline, and 1-Click Client Onboarding.
           </p>
+          {worksAssignedLeads && (
+            <p style={{ margin: '4px 0 0 0', fontSize: '0.78rem', color: 'var(--primary)' }}>
+              Showing only leads assigned to you.
+            </p>
+          )}
         </div>
         <div style={{ display: 'flex', gap: '10px' }}>
-          {activeTab === 'pipeline' && (
+          {activeTab === 'pipeline' && canManagePipeline && (
             <Button variant="primary" size="md" onClick={() => setIsCreateLeadOpen(true)}>
               + Log Opportunity
             </Button>
           )}
-          {activeTab === 'campaigns' && (
+          {activeTab === 'campaigns' && canManagePipeline && (
             <Button variant="primary" size="md" onClick={() => setIsCreateCampaignOpen(true)}>
               + Launch Campaign
             </Button>
@@ -304,22 +330,24 @@ export const CommercialPipelinePage: React.FC = () => {
         >
           Marketing Campaigns & Channels
         </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('gateway')}
-          style={{
-            padding: '8px 16px',
-            fontSize: '0.88rem',
-            fontWeight: 600,
-            borderBottom: activeTab === 'gateway' ? '2px solid var(--primary)' : '2px solid transparent',
-            color: activeTab === 'gateway' ? 'var(--primary)' : 'var(--text-muted)',
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-          }}
-        >
-          Public Lead Capture Gateway
-        </button>
+        {canManagePipeline && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('gateway')}
+            style={{
+              padding: '8px 16px',
+              fontSize: '0.88rem',
+              fontWeight: 600,
+              borderBottom: activeTab === 'gateway' ? '2px solid var(--primary)' : '2px solid transparent',
+              color: activeTab === 'gateway' ? 'var(--primary)' : 'var(--text-muted)',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            Public Lead Capture Gateway
+          </button>
+        )}
       </div>
 
       {/* TAB 1: PIPELINE & LEADS */}
@@ -439,10 +467,16 @@ export const CommercialPipelinePage: React.FC = () => {
               <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-light)' }}>
                 <div style={{ marginBottom: '8px', color: 'var(--text-muted)' }}><BuildingIcon size={30} aria-hidden="true" /></div>
                 <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-secondary)' }}>No commercial opportunities found</div>
-                <p style={{ fontSize: '0.85rem', margin: '4px 0 16px 0' }}>Log a new deal or adjust your filter query.</p>
-                <Button variant="primary" size="sm" onClick={() => setIsCreateLeadOpen(true)}>
-                  + Log Opportunity
-                </Button>
+                <p style={{ fontSize: '0.85rem', margin: '4px 0 16px 0' }}>
+                  {worksAssignedLeads
+                    ? 'No leads are currently assigned to you. Your marketing head assigns opportunities.'
+                    : 'Log a new deal or adjust your filter query.'}
+                </p>
+                {canManagePipeline && (
+                  <Button variant="primary" size="sm" onClick={() => setIsCreateLeadOpen(true)}>
+                    + Log Opportunity
+                  </Button>
+                )}
               </div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
@@ -533,7 +567,7 @@ export const CommercialPipelinePage: React.FC = () => {
                         <td style={{ padding: '12px 16px', textAlign: 'right' }}>
                           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', alignItems: 'center' }}>
                             {/* Stage progression quick dropdown */}
-                            {!l.convertedOrganizationId && l.stage !== 'Won' && l.stage !== 'Lost' && (
+                            {canWorkLeads && !l.convertedOrganizationId && l.stage !== 'Won' && l.stage !== 'Lost' && (
                               <select
                                 className="form-input"
                                 style={{ fontSize: '0.75rem', padding: '4px 8px' }}
@@ -551,7 +585,9 @@ export const CommercialPipelinePage: React.FC = () => {
                             )}
 
                             {/* 1-Click Conversion Bridge */}
-                            {!l.convertedOrganizationId ? (
+                            {l.convertedOrganizationId ? (
+                              <Badge variant="success" size="sm" dot>Converted</Badge>
+                            ) : canWorkLeads ? (
                               <Button
                                 variant={l.stage === 'Won' ? 'primary' : 'outline'}
                                 size="sm"
@@ -559,9 +595,7 @@ export const CommercialPipelinePage: React.FC = () => {
                               >
                                 Convert to client
                               </Button>
-                            ) : (
-                              <Badge variant="success" size="sm" dot>Converted</Badge>
-                            )}
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -620,10 +654,16 @@ export const CommercialPipelinePage: React.FC = () => {
               <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-light)' }}>
                 <div style={{ marginBottom: '8px', color: 'var(--text-muted)' }}><MessageSquareIcon size={30} aria-hidden="true" /></div>
                 <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-secondary)' }}>No marketing campaigns active</div>
-                <p style={{ fontSize: '0.85rem', margin: '4px 0 16px 0' }}>Create your first targeted Ethiopian marketing campaign.</p>
-                <Button variant="primary" size="sm" onClick={() => setIsCreateCampaignOpen(true)}>
-                  + Launch Campaign
-                </Button>
+                <p style={{ fontSize: '0.85rem', margin: '4px 0 16px 0' }}>
+                  {canManagePipeline
+                    ? 'Create your first targeted Ethiopian marketing campaign.'
+                    : 'The marketing head has not launched a campaign yet.'}
+                </p>
+                {canManagePipeline && (
+                  <Button variant="primary" size="sm" onClick={() => setIsCreateCampaignOpen(true)}>
+                    + Launch Campaign
+                  </Button>
+                )}
               </div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
@@ -637,6 +677,7 @@ export const CommercialPipelinePage: React.FC = () => {
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>LEADS ATTRIBUTED</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>WON REVENUE (ETB)</th>
                       <th style={{ padding: '12px 16px', fontWeight: 600 }}>STATUS</th>
+                      <th style={{ padding: '12px 16px', fontWeight: 600, textAlign: 'right' }}>ACTIONS</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -676,6 +717,13 @@ export const CommercialPipelinePage: React.FC = () => {
                           <Badge variant={c.status === 'Active' ? 'success' : 'neutral'} dot={c.status === 'Active'}>
                             {c.statusName}
                           </Badge>
+                        </td>
+                        <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                          {canUpdateCampaigns && (
+                            <Button variant="outline" size="sm" onClick={() => setSelectedCampaignForEdit(c)}>
+                              Update
+                            </Button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -856,6 +904,17 @@ export const CommercialPipelinePage: React.FC = () => {
         onClose={() => setIsCreateCampaignOpen(false)}
         onCampaignCreated={() => {
           setToastMessage('New marketing campaign launched.');
+          setTimeout(() => setToastMessage(null), 4000);
+          loadCampaigns();
+        }}
+      />
+
+      <UpdateCampaignModal
+        campaign={selectedCampaignForEdit}
+        isOpen={!!selectedCampaignForEdit}
+        onClose={() => setSelectedCampaignForEdit(null)}
+        onCampaignUpdated={() => {
+          setToastMessage('Campaign progress updated.');
           setTimeout(() => setToastMessage(null), 4000);
           loadCampaigns();
         }}
