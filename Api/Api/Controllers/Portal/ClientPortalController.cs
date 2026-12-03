@@ -26,35 +26,28 @@ public class ClientPortalController : ControllerBase
     private string CurrentUserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value
         ?? throw new UnauthorizedException("User identity not found in token.");
 
-    private Guid GetEffectiveOrganizationId(Guid? overrideOrgId = null)
+    // The portal is a customer surface. Every call is pinned to the organization in the
+    // caller's token; the organizationId query parameter is accepted for backward
+    // compatibility but ignored. Staff work on tickets and requests through the internal
+    // endpoints, which carry their own permission checks.
+    private Guid GetEffectiveOrganizationId(Guid? ignoredOrganizationId = null)
     {
+        if (!User.IsInRole(AppRoles.Customer))
+        {
+            throw new ForbiddenException("The client portal is only available to customer accounts.");
+        }
+
         var orgClaim = User.FindFirst("OrganizationId")?.Value;
-
-        // If user is a Customer, strictly enforce OrganizationId claim (prevent tenant escaping)
-        if (User.IsInRole(AppRoles.Customer))
+        if (string.IsNullOrWhiteSpace(orgClaim) || !Guid.TryParse(orgClaim, out var clientOrgId))
         {
-            if (string.IsNullOrWhiteSpace(orgClaim) || !Guid.TryParse(orgClaim, out var clientOrgId))
-            {
-                throw new ForbiddenException("Client user is not associated with an active organization.");
-            }
-            return clientOrgId;
+            throw new ForbiddenException("Client user is not associated with an active organization.");
         }
 
-        // For internal staff (Admin, Director, Marketing Head, Support Head) previewing portal views
-        if (overrideOrgId.HasValue && overrideOrgId.Value != Guid.Empty)
-        {
-            return overrideOrgId.Value;
-        }
-
-        if (!string.IsNullOrWhiteSpace(orgClaim) && Guid.TryParse(orgClaim, out var userOrgId))
-        {
-            return userOrgId;
-        }
-
-        throw new BadRequestException("OrganizationId is required to access portal resources.");
+        return clientOrgId;
     }
 
     [HttpGet("dashboard")]
+    [HasPermission("Portal.Access")]
     [ProducesResponseType(typeof(ApiResponse<PortalDashboardDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDashboard([FromQuery] Guid? organizationId = null)
     {
@@ -64,6 +57,8 @@ public class ClientPortalController : ControllerBase
     }
 
     [HttpGet("tickets")]
+    [HasPermission("Portal.Access")]
+    [HasPermission("Portal.Tickets.View")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<TicketDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTickets([FromQuery] TicketFilterRequest filter)
     {
@@ -73,6 +68,8 @@ public class ClientPortalController : ControllerBase
     }
 
     [HttpGet("tickets/{id:guid}")]
+    [HasPermission("Portal.Access")]
+    [HasPermission("Portal.Tickets.View")]
     [ProducesResponseType(typeof(ApiResponse<TicketDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTicketById(Guid id, [FromQuery] Guid? organizationId = null)
@@ -83,6 +80,8 @@ public class ClientPortalController : ControllerBase
     }
 
     [HttpPost("tickets")]
+    [HasPermission("Portal.Access")]
+    [HasPermission("Portal.Tickets.Create")]
     [ProducesResponseType(typeof(ApiResponse<TicketDto>), StatusCodes.Status201Created)]
     public async Task<IActionResult> SubmitTicket([FromBody] CreatePortalTicketDto request, [FromQuery] Guid? organizationId = null)
     {
@@ -92,6 +91,8 @@ public class ClientPortalController : ControllerBase
     }
 
     [HttpPost("tickets/{id:guid}/messages")]
+    [HasPermission("Portal.Access")]
+    [HasPermission("Portal.Tickets.Create")]
     [ProducesResponseType(typeof(ApiResponse<TicketMessageDto>), StatusCodes.Status201Created)]
     public async Task<IActionResult> AddMessage(Guid id, [FromBody] CreateTicketMessageDto request, [FromQuery] Guid? organizationId = null)
     {
@@ -101,6 +102,7 @@ public class ClientPortalController : ControllerBase
     }
 
     [HttpGet("requests")]
+    [HasPermission("Portal.Access")]
     [ProducesResponseType(typeof(ApiResponse<List<PortalServiceRequestDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetServiceRequests([FromQuery] Guid? organizationId = null)
     {
@@ -110,6 +112,8 @@ public class ClientPortalController : ControllerBase
     }
 
     [HttpPost("requests")]
+    [HasPermission("Portal.Access")]
+    [HasPermission("Portal.Requests.Create")]
     [ProducesResponseType(typeof(ApiResponse<PortalServiceRequestDto>), StatusCodes.Status201Created)]
     public async Task<IActionResult> SubmitServiceRequest([FromBody] CreatePortalServiceRequestDto request, [FromQuery] Guid? organizationId = null)
     {

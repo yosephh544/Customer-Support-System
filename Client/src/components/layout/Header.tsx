@@ -62,6 +62,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [editEmailError, setEditEmailError] = useState<string | null>(null);
   const [editPassword, setEditPassword] = useState('');
   const [showEditPassword, setShowEditPassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -75,6 +76,7 @@ export const Header: React.FC<HeaderProps> = ({
     setEditEmailError(null);
     setEditPassword('');
     setShowEditPassword(false);
+    setCurrentPassword('');
     setProfileError(null);
     setProfileSuccess(null);
     setShowProfileMenu(false);
@@ -117,18 +119,41 @@ export const Header: React.FC<HeaderProps> = ({
       }
     }
 
+    // Changing how you sign in (password, e-mail or username) needs your current password.
+    const changesSignIn =
+      !!editPassword.trim() ||
+      (editEmail.trim() || '') !== (user?.email || '') ||
+      editUserName.trim() !== (user?.userName || '');
+    if (changesSignIn && !currentPassword) {
+      setProfileError('Enter your current password to change your password, e-mail or username.');
+      return;
+    }
+    if (editPassword.trim() && editPassword.length < 10) {
+      setProfileError('New password must be at least 10 characters and include an uppercase letter, a lowercase letter and a digit.');
+      return;
+    }
+
     setIsSubmitting(true);
     setProfileError(null);
     setProfileSuccess(null);
 
     try {
+      const passwordChanged = !!editPassword.trim();
       const updatedUser = await usersApi.updateMyProfile({
         fullName: editFullName.trim(),
         userName: editUserName.trim(),
         email: editEmail.trim() || undefined,
         phoneNumber: editPhone.trim() || undefined,
         password: editPassword.trim() ? editPassword : undefined,
+        currentPassword: currentPassword || undefined,
       });
+
+      if (passwordChanged) {
+        // A password change signs out every existing session, including this one.
+        setProfileSuccess('Password changed. Please sign in again with your new password.');
+        setTimeout(() => logout(), 1500);
+        return;
+      }
 
       updateCurrentUser({
         fullName: updatedUser.fullName,
@@ -611,7 +636,7 @@ export const Header: React.FC<HeaderProps> = ({
                 value={editPassword}
                 onChange={(e) => setEditPassword(e.target.value)}
                 leftIcon={<LockIcon size={15} />}
-                helperText="Leave blank if you don't wish to change your password."
+                helperText="Leave blank to keep it. At least 10 characters with upper- and lowercase letters and a digit."
                 rightIcon={
                   <button
                     type="button"
@@ -623,6 +648,17 @@ export const Header: React.FC<HeaderProps> = ({
                     {showEditPassword ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
                   </button>
                 }
+              />
+            </div>
+
+            <div className="user-form-full">
+              <Input
+                label="Current Password"
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                leftIcon={<LockIcon size={15} />}
+                helperText="Required only when changing your password, e-mail or username."
               />
             </div>
 

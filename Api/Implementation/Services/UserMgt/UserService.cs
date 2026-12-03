@@ -226,6 +226,7 @@ public class UserService : IUserService
         }
 
         await ValidateOrganizationAssignmentAsync(request.OrganizationId, assignedRole);
+        await EnsureHeadSeatAvailableAsync(assignedRole, excludeUserId: null);
 
         var user = new ApplicationUser
         {
@@ -355,6 +356,11 @@ public class UserService : IUserService
             user.PhoneNumber = null;
         }
 
+        if (request.IsActive)
+        {
+            await EnsureHeadSeatAvailableAsync(request.Role ?? user.Role, excludeUserId: user.Id);
+        }
+
         user.FullName = SecurityHelper.SanitizeText(request.FullName) ?? request.FullName;
         user.IsActive = request.IsActive;
 
@@ -378,9 +384,9 @@ public class UserService : IUserService
         if (!string.IsNullOrWhiteSpace(request.Password))
         {
             var decryptedPassword = request.GetDecryptedPassword();
-            if (decryptedPassword.Length < 6)
+            if (decryptedPassword.Length < PasswordRules.MinimumLength)
             {
-                throw new BadRequestException("Password must be at least 6 characters long.");
+                throw new BadRequestException(PasswordRules.Description);
             }
 
             var token = await _userManager.GeneratePasswordResetTokenAsync(user);
@@ -409,9 +415,9 @@ public class UserService : IUserService
             ?? throw new NotFoundException(nameof(ApplicationUser), id);
 
         var decryptedPassword = request.GetDecryptedPassword();
-        if (string.IsNullOrWhiteSpace(decryptedPassword) || decryptedPassword.Length < 6)
+        if (string.IsNullOrWhiteSpace(decryptedPassword) || decryptedPassword.Length < PasswordRules.MinimumLength)
         {
-            throw new BadRequestException("Password must be at least 6 characters long.");
+            throw new BadRequestException(PasswordRules.Description);
         }
 
         var token = await _userManager.GeneratePasswordResetTokenAsync(user);
@@ -434,7 +440,19 @@ public class UserService : IUserService
             .FirstOrDefaultAsync(candidate => candidate.Id == id)
             ?? throw new NotFoundException(nameof(ApplicationUser), id);
 
+        if (isActive)
+        {
+            await EnsureHeadSeatAvailableAsync(user.Role, excludeUserId: user.Id);
+        }
+
         user.IsActive = isActive;
+        if (isActive)
+        {
+            // Activating an account also lifts a sign-in lockout, so an admin can unlock someone early.
+            user.LockoutEnd = null;
+            user.AccessFailedCount = 0;
+        }
+
         var result = await _userManager.UpdateAsync(user);
         if (!result.Succeeded)
         {
@@ -468,6 +486,11 @@ public class UserService : IUserService
             await ValidateOrganizationAsync(user.OrganizationId.Value);
         }
 
+        if (user.IsActive)
+        {
+            await EnsureHeadSeatAvailableAsync(newRole, excludeUserId: user.Id);
+        }
+
         user.Role = newRole;
         var updateResult = await _userManager.UpdateAsync(user);
         if (!updateResult.Succeeded)
@@ -479,6 +502,46 @@ public class UserService : IUserService
         _logger.LogInformation("User '{UserId}' role updated to: {Role}.", user.Id, user.Role);
 
         return await GetUserByIdAsync(user.Id);
+    }
+
+    /// <summary>
+    /// Each module has a single head: at most one active MarketingHead and one active SupportHead.
+    /// Deactivate the current head (or change their role) before registering or reactivating another.
+    /// </summary>
+    public async Task VerifyCurrentPasswordAsync(string userId, string? currentPassword)
+    {
+        var user = await _userManager.FindByIdAsync(userId)
+            ?? throw new NotFoundException(nameof(ApplicationUser), userId);
+
+        if (string.IsNullOrEmpty(currentPassword) || !await _userManager.CheckPasswordAsync(user, currentPassword))
+        {
+            // Counts toward the normal lockout, so the check cannot be used to guess passwords.
+            if (!string.IsNullOrEmpty(currentPassword))
+            {
+                await _userManager.AccessFailedAsync(user);
+            }
+            throw new BadRequestException("Your current password is required and must be correct.");
+        }
+    }
+
+    private async Task EnsureHeadSeatAvailableAsync(UserRole role, string? excludeUserId)
+    {
+        if (role is not (UserRole.MarketingHead or UserRole.SupportHead))
+        {
+            return;
+        }
+
+        // The global query filter already limits this to active users.
+        var currentHead = await _userManager.Users
+            .Where(u => u.Role == role && u.Id != excludeUserId)
+            .Select(u => u.FullName)
+            .FirstOrDefaultAsync();
+
+        if (currentHead != null)
+        {
+            throw new BadRequestException(
+                $"There is already an active {role} ({currentHead}). Only one {role} is allowed. Deactivate them or change their role first.");
+        }
     }
 
     private async Task ValidateOrganizationAssignmentAsync(Guid? organizationId, UserRole role)

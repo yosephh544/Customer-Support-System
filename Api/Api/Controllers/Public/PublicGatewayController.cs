@@ -1,10 +1,11 @@
-using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Implementation.DTO.Commercial;
 using Implementation.DTO.Common;
+using Implementation.Helpers;
 using Implementation.Interfaces.Commercial;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Api.Controllers.Public;
 
@@ -15,37 +16,19 @@ public class PublicGatewayController : ControllerBase
 {
     private readonly ILeadService _leadService;
 
-    // In-memory thread-safe sliding window rate-limiter (5 inquiries per 10 minutes per IP)
-    private static readonly ConcurrentDictionary<string, ConcurrentQueue<DateTime>> _ipRequestLog = new();
-    private static readonly TimeSpan RateLimitWindow = TimeSpan.FromMinutes(10);
-    private const int MaxRequestsPerWindow = 5;
-
     public PublicGatewayController(ILeadService leadService)
     {
         _leadService = leadService;
     }
 
     [HttpPost("leads")]
+    [EnableRateLimiting(RateLimitPolicies.PublicForm)]
     [ProducesResponseType(typeof(ApiResponse<LeadDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> SubmitPublicInquiry([FromBody] PublicLeadSubmissionDto request)
     {
-        // 1. IP Throttling / Rate-Limiting Protection
-        var clientIp = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown-ip";
-        var now = DateTime.UtcNow;
-
-        var queue = _ipRequestLog.GetOrAdd(clientIp, _ => new ConcurrentQueue<DateTime>());
-        while (queue.TryPeek(out var oldest) && (now - oldest) > RateLimitWindow)
-        {
-            queue.TryDequeue(out _);
-        }
-
-        if (queue.Count >= MaxRequestsPerWindow)
-        {
-            return StatusCode(StatusCodes.Status429TooManyRequests,
-                ApiResponse.Fail("Too many inquiry requests from your IP. Please wait a few minutes before submitting again."));
-        }
+        // 1. Rate limiting is applied by the "public-form" policy (5 per 10 minutes per IP).
 
         // 2. Input Validation
         if (string.IsNullOrWhiteSpace(request.FullName) ||
@@ -78,8 +61,6 @@ public class PublicGatewayController : ControllerBase
         request.Region = string.IsNullOrWhiteSpace(request.Region) ? "Addis Ababa" : Sanitize(request.Region);
         request.InterestedModules = Sanitize(request.InterestedModules);
         request.Notes = Sanitize(request.Notes);
-
-        queue.Enqueue(now);
 
         var result = await _leadService.SubmitPublicLeadAsync(request);
         return StatusCode(StatusCodes.Status201Created,

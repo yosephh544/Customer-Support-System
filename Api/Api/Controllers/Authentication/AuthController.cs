@@ -1,5 +1,7 @@
 using Implementation.DTO;
+using Implementation.Helpers;
 using Implementation.Interfaces;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers.Authentication;
@@ -17,6 +19,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("login")]
+    [EnableRateLimiting(RateLimitPolicies.Login)]
     [ProducesResponseType(typeof(AuthSuccessResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(AuthFailureResponseDto), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login([FromBody] LoginRequestDto request)

@@ -149,15 +149,36 @@ public class FeedbackService : IFeedbackService
         return feedback == null ? null : MapToDto(feedback);
     }
 
-    public async Task<FeedbackDto> CreateFeedbackAsync(CreateFeedbackDto dto)
+    public async Task<FeedbackDto> CreateFeedbackAsync(CreateFeedbackDto dto, string actingUserId, bool canManageAny)
     {
-        var scheduleItemExists = await _dbContext.ScheduleItems.AnyAsync(si => si.Id == dto.ScheduleItemId);
-        if (!scheduleItemExists)
+        var scheduleItem = await _dbContext.ScheduleItems
+            .AsNoTracking()
+            .Where(si => si.Id == dto.ScheduleItemId)
+            .Select(si => new { si.AssignedUserId, si.Status })
+            .FirstOrDefaultAsync();
+        if (scheduleItem == null)
         {
             throw new NotFoundException("ScheduleItem", dto.ScheduleItemId);
         }
 
+        // H4: agents record feedback only for touchpoints assigned to them.
+        if (!canManageAny && !string.Equals(scheduleItem.AssignedUserId, actingUserId, StringComparison.Ordinal))
+        {
+            throw new ForbiddenException("You can only record feedback for touchpoints assigned to you.");
+        }
+
+        if (scheduleItem.Status == ScheduleItemStatus.Missed && !canManageAny)
+        {
+            throw new BadRequestException("This touchpoint was missed. Record feedback on its rescheduled touchpoint instead.");
+        }
+
         var existing = await _dbContext.Feedbacks.FirstOrDefaultAsync(f => f.ScheduleItemId == dto.ScheduleItemId);
+        if (existing != null && !canManageAny)
+        {
+            // H4: overwriting a recorded rating is an edit, which needs Feedbacks.Edit (PUT /api/feedbacks/{id}).
+            throw new ConflictException("Feedback has already been recorded for this touchpoint.");
+        }
+
         if (existing != null)
         {
             existing.Rating = Math.Clamp(dto.Rating, 1, 5);

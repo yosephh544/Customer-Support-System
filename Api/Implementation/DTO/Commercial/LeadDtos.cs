@@ -123,6 +123,10 @@ public class LeadFilterRequest : PaginationRequest
     public Guid? CampaignId { get; set; }
     public string? Region { get; set; }
     public string? AssignedSalesUserId { get; set; }
+
+    /// <summary>Set by the API for Social Media: only leads that came in through marketing channels.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool MarketingSourcesOnly { get; set; }
 }
 
 public class LeadPipelineSummaryDto

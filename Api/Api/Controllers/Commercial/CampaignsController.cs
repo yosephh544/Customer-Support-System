@@ -20,7 +20,7 @@ public class CampaignsController : ControllerBase
         _campaignService = campaignService;
     }
 
-    // Campaign creation and removal belong to the marketing head; the team updates progress.
+    // Campaigns are created, changed and removed by the marketing head (or admin/director).
     private bool CanManageCampaigns =>
         User.IsInRole(nameof(UserRole.MarketingHead)) ||
         User.IsInRole(nameof(UserRole.Admin)) ||
@@ -72,6 +72,12 @@ public class CampaignsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateCampaign(Guid id, [FromBody] UpdateCampaignDto request)
     {
+        // Budget, status and dates are the marketing head's decisions (M4).
+        if (!CanManageCampaigns)
+        {
+            return Forbidden("Only the marketing head can change a campaign.");
+        }
+
         var result = await _campaignService.UpdateCampaignAsync(id, request);
         return Ok(ApiResponse<CampaignDto>.SuccessResult(result, "Campaign updated successfully."));
     }

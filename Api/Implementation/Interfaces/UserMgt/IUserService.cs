@@ -15,5 +15,8 @@ public interface IUserService
     Task<UserDetailsDto> UpdateUserRolesAsync(string id, UpdateUserRolesDto request);
     Task DeleteUserAsync(string id);
     Task EnsureAdminUserAsync(BootstrapAdminSettings settings);
+
+    /// <summary>Throws a 400 unless <paramref name="currentPassword"/> is the user's current password (M2).</summary>
+    Task VerifyCurrentPasswordAsync(string userId, string? currentPassword);
 }
 

@@ -24,6 +24,7 @@ public class WeeklyScheduleSummaryDto
     public int PendingItems { get; set; }
     public int CompletedItems { get; set; }
     public int SkippedItems { get; set; }
+    public int MissedItems { get; set; }
 
     // Compatibility aliases for frontend
     public int TotalSlots => TotalItems;
@@ -156,6 +157,12 @@ public class ScheduleItemDto
     public string StatusName => Status.ToString();
     public DateTime? CompletedAt { get; set; }
 
+    /// <summary>The missed or skipped touchpoint this one replaces, when it was rescheduled automatically.</summary>
+    public Guid? RescheduledFromItemId { get; set; }
+
+    /// <summary>How many times this touchpoint has been missed and moved.</summary>
+    public int RescheduleCount { get; set; }
+
     public string? Notes { get; set; }
 
     public DateTime CreatedAt { get; set; }
@@ -215,6 +222,7 @@ public class ScheduleItemFilterRequest : PaginationRequest
 public class RescheduleOverdueResultDto
 {
     public int RescheduledCount { get; set; }
+    public int MissedCount { get; set; }
     public int UnplacedCount { get; set; }
     public int SchedulesAffected { get; set; }
     public DateTime RunAt { get; set; } = DateTime.UtcNow;

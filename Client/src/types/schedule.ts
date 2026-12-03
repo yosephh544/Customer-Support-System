@@ -4,12 +4,14 @@ export const ScheduleItemStatus = {
   Pending: 0,
   Completed: 1,
   Skipped: 2,
+  Missed: 3,
 } as const;
 export type ScheduleItemStatus =
   | (typeof ScheduleItemStatus)[keyof typeof ScheduleItemStatus]
   | 'Pending'
   | 'Completed'
   | 'Skipped'
+  | 'Missed'
   | string;
 
 export function isCompletedTouchpoint(status: any): boolean {
@@ -28,12 +30,18 @@ export function isSkippedTouchpoint(status: any): boolean {
   return false;
 }
 
+/** Set by the server when a touchpoint's day passes without it being done; a replacement is scheduled. */
+export function isMissedTouchpoint(status: any): boolean {
+  if (status === 3 || status === '3') return true;
+  return typeof status === 'string' && status.toLowerCase() === 'missed';
+}
+
 export function isPendingTouchpoint(status: any): boolean {
   if (status === 0 || status === '0') return true;
   if (typeof status === 'string' && status.toLowerCase() === 'pending') {
     return true;
   }
-  return !isCompletedTouchpoint(status) && !isSkippedTouchpoint(status);
+  return !isCompletedTouchpoint(status) && !isSkippedTouchpoint(status) && !isMissedTouchpoint(status);
 }
 
 export function isActiveSchedule(status: any): boolean {
@@ -61,6 +69,7 @@ export interface WeeklySchedule {
   pendingItems: number;
   completedItems: number;
   skippedItems: number;
+  missedItems?: number;
   createdAt: string;
   updatedAt?: string;
   items?: ScheduleItem[];
@@ -97,6 +106,9 @@ export interface ScheduleItem {
   status: ScheduleItemStatus;
   statusName: string;
   completedAt?: string;
+  /** The missed or skipped touchpoint this one replaces. */
+  rescheduledFromItemId?: string;
+  rescheduleCount?: number;
   notes?: string;
   createdAt: string;
   updatedAt?: string;

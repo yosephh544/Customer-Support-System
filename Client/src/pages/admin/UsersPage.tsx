@@ -43,9 +43,35 @@ export interface UsersPageProps {
 }
 
 export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleScope }) => {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, role: currentRole, logout } = useAuth();
+  const isAdmin = currentRole === UserRole.Admin;
   const defaultModule: UserModule = moduleScope ?? 'support';
   const defaultRole: UserRole = moduleScope ? USER_MODULE_ROLES[moduleScope][0] : UserRole.SupportAgent;
+
+  // Each module has a single head. Heads are registered only by an administrator, and a
+  // head role disappears from the choices while that module already has an active head.
+  const HEAD_ROLES: UserRole[] = [UserRole.MarketingHead, UserRole.SupportHead];
+  const isHeadRole = (r: UserRole) => HEAD_ROLES.includes(r);
+  const [takenHeadRoles, setTakenHeadRoles] = useState<UserRole[]>([]);
+  const isHeadRoleSelectable = (r: UserRole, keepRole?: UserRole) =>
+    !isHeadRole(r) || r === keepRole || (isAdmin && !takenHeadRoles.includes(r));
+  const roleChoicesFor = (moduleKey: UserModule, keepRole?: UserRole) =>
+    USER_MODULE_ROLES[moduleKey].filter((r) => isHeadRoleSelectable(r, keepRole));
+  const firstRoleChoice = (moduleKey: UserModule) =>
+    roleChoicesFor(moduleKey)[0] ?? USER_MODULE_ROLES[moduleKey][0];
+
+  const loadTakenHeadRoles = async () => {
+    try {
+      const results = await Promise.all(
+        HEAD_ROLES.map((headRole) =>
+          usersApi.getUsers({ pageNumber: 1, pageSize: 1, role: String(headRole), isActive: true })
+        )
+      );
+      setTakenHeadRoles(HEAD_ROLES.filter((_, i) => (results[i]?.totalCount ?? 0) > 0));
+    } catch {
+      // The API enforces the rule regardless; without this list every head role stays hidden for non-admins.
+    }
+  };
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -68,7 +94,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
   const [fullName, setFullName] = useState('');
   const [userName, setUserName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('P@ssw0rd');
+  const [password, setPassword] = useState('');
   const [showAddPassword, setShowAddPassword] = useState(false);
   const [phone, setPhone] = useState('');
   const [phoneError, setPhoneError] = useState<string | null>(null);
@@ -98,6 +124,8 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
 
   // --- Change Password Modal State ---
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [editCurrentPassword, setEditCurrentPassword] = useState('');
   const [passwordUser, setPasswordUser] = useState<UserProfile | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -113,6 +141,9 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
   const loadUsers = async () => {
     setIsLoading(true);
     setPageError(null);
+    if (!readOnly) {
+      loadTakenHeadRoles();
+    }
     try {
       if (scopeRoles) {
         // Fetch the whole filtered directory and scope it locally, so a module head
@@ -192,6 +223,9 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
   const handleOpenCreateModal = () => {
     setFormError(null);
     setOrganizationId('');
+    if (!isHeadRoleSelectable(role)) {
+      setRole(firstRoleChoice(moduleScope ?? module));
+    }
     setIsModalOpen(true);
   };
 
@@ -212,8 +246,8 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
       return;
     }
 
-    if (password.length < 6) {
-      setFormError({ message: 'Password must be at least 6 characters long.' });
+    if (password.length < 10) {
+      setFormError({ message: 'Password must be at least 10 characters and include an uppercase letter, a lowercase letter and a digit.' });
       return;
     }
 
@@ -275,10 +309,10 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
       setPhone('');
       setPhoneError(null);
       setEmailError(null);
-      setPassword('P@ssw0rd');
+      setPassword('');
       setShowAddPassword(false);
       setModule(defaultModule);
-      setRole(defaultRole);
+      setRole(isHeadRole(defaultRole) ? firstRoleChoice(defaultModule) : defaultRole);
       setOrganizationId('');
       loadUsers();
     } catch (err: any) {
@@ -305,6 +339,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
     setEditRole(existingRole);
     setEditOrganizationId(u.organizationId || '');
     setEditPassword('');
+    setEditCurrentPassword('');
     setShowEditPassword(false);
     setEditFormError(null);
     setIsEditModalOpen(true);
@@ -330,8 +365,8 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
 
     const isSelf = editingUser.id === currentUser?.id;
 
-    if (isSelf && editPassword && editPassword.length < 6) {
-      setEditFormError({ message: 'If providing a new password, it must be at least 6 characters long.' });
+    if (isSelf && editPassword && editPassword.length < 10) {
+      setEditFormError({ message: 'A new password must be at least 10 characters and include an uppercase letter, a lowercase letter and a digit.' });
       return;
     }
 
@@ -376,6 +411,28 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
 
     setIsEditSubmitting(true);
     try {
+      if (isSelf && !isAdmin) {
+        // Non-admins edit their own record through the profile endpoint; role and status are not theirs to change.
+        await usersApi.updateMyProfile({
+          fullName: editFullName.trim(),
+          userName: editUserName.trim() || undefined,
+          email: editEmail.trim() || undefined,
+          phoneNumber: editPhone.trim() || undefined,
+          password: editPassword.trim() ? editPassword : undefined,
+          currentPassword: editCurrentPassword || undefined,
+        });
+        if (editPassword.trim()) {
+          setSuccessMessage('Password changed. Please sign in again with your new password.');
+          setIsEditModalOpen(false);
+          setTimeout(() => logout(), 1500);
+          return;
+        }
+        setSuccessMessage(`User profile for "${editFullName.trim()}" updated successfully.`);
+        setIsEditModalOpen(false);
+        loadUsers();
+        return;
+      }
+
       await usersApi.updateUser(editingUser.id, {
         fullName: editFullName.trim(),
         userName: editUserName.trim() || undefined,
@@ -384,8 +441,15 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
         role: editRole,
         organizationId: editOrganizationId || null,
         password: isSelf && editPassword.trim() ? editPassword : undefined,
+        currentPassword: isSelf ? editCurrentPassword || undefined : undefined,
         isActive: editingUser.isActive,
       });
+      if (isSelf && editPassword.trim()) {
+        setSuccessMessage('Password changed. Please sign in again with your new password.');
+        setIsEditModalOpen(false);
+        setTimeout(() => logout(), 1500);
+        return;
+      }
       setSuccessMessage(`User profile for "${editFullName.trim()}" updated successfully.`);
       setIsEditModalOpen(false);
       loadUsers();
@@ -408,6 +472,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
     setPasswordUser(u);
     setNewPassword('');
     setConfirmPassword('');
+    setCurrentPassword('');
     setShowNewPassword(false);
     setShowConfirmPassword(false);
     setPasswordFormError(null);
@@ -427,8 +492,13 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
       return;
     }
 
-    if (!newPassword || newPassword.length < 6) {
-      setPasswordFormError({ message: 'Password must be at least 6 characters long.' });
+    if (!currentPassword) {
+      setPasswordFormError({ message: 'Enter your current password.' });
+      return;
+    }
+
+    if (!newPassword || newPassword.length < 10) {
+      setPasswordFormError({ message: 'Password must be at least 10 characters and include an uppercase letter, a lowercase letter and a digit.' });
       return;
     }
 
@@ -439,9 +509,11 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
 
     setIsPasswordSubmitting(true);
     try {
-      await usersApi.changePassword(passwordUser.id, newPassword);
-      setSuccessMessage(`Password for user "${passwordUser.fullName}" changed successfully.`);
+      await usersApi.changePassword(passwordUser.id, newPassword, currentPassword);
+      // A password change signs out every existing session, including this one.
+      setSuccessMessage('Password changed. Please sign in again with your new password.');
       setIsPasswordModalOpen(false);
+      setTimeout(() => logout(), 1500);
     } catch (err: any) {
       setPasswordFormError({
         message: err.message || 'Failed to change user password.',
@@ -555,14 +627,16 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
             header: 'ACTIONS',
             render: (u: UserProfile) => (
               <div className="table-actions">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleOpenEditModal(u)}
-                  title={u.id === currentUser?.id ? 'Edit Profile & Password' : 'Edit Profile'}
-                >
-                  <EditIcon size={14} />
-                </Button>
+                {(isAdmin || u.id === currentUser?.id || !isHeadRole(toUserRole(u.role))) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleOpenEditModal(u)}
+                    title={u.id === currentUser?.id ? 'Edit Profile & Password' : 'Edit Profile'}
+                  >
+                    <EditIcon size={14} />
+                  </Button>
+                )}
                 {/* Admin can ONLY update his own password after user creation */}
                 {u.id === currentUser?.id && (
                   <Button
@@ -574,15 +648,17 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
                     <LockIcon size={14} />
                   </Button>
                 )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleDeleteUser(u)}
-                  className="text-danger"
-                  title="Deactivate Account"
-                >
-                  <TrashIcon size={14} />
-                </Button>
+                {(isAdmin || !isHeadRole(toUserRole(u.role))) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleDeleteUser(u)}
+                    className="text-danger"
+                    title="Deactivate Account"
+                  >
+                    <TrashIcon size={14} />
+                  </Button>
+                )}
               </div>
             ),
           },
@@ -818,7 +894,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
                 onChange={(e) => {
                   const nextModule = e.target.value as UserModule;
                   setModule(nextModule);
-                  setRole(USER_MODULE_ROLES[nextModule][0]);
+                  setRole(firstRoleChoice(nextModule));
                   setOrganizationId('');
                 }}
                 options={USER_MODULE_OPTIONS}
@@ -830,7 +906,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
               onChange={(e) => {
                 setRole(Number(e.target.value) as UserRole);
               }}
-              options={USER_MODULE_ROLES[moduleScope ?? module].map((moduleRole) => ({
+              options={roleChoicesFor(moduleScope ?? module).map((moduleRole) => ({
                 value: moduleRole,
                 label: UserRoleLabels[moduleRole],
               }))}
@@ -962,24 +1038,30 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
                   onChange={(e) => {
                     const nextModule = e.target.value as UserModule;
                     setEditModule(nextModule);
-                    setEditRole(USER_MODULE_ROLES[nextModule][0]);
+                    const keep = editingUser ? toUserRole(editingUser.role) : undefined;
+                    setEditRole(roleChoicesFor(nextModule, keep)[0] ?? USER_MODULE_ROLES[nextModule][0]);
                     setEditOrganizationId('');
                   }}
                   options={USER_MODULE_OPTIONS}
                 />
               </div>
             )}
-            <div className="user-form-full">
-              <Select
-                label="System Role"
-                value={editRole}
-                onChange={(e) => setEditRole(Number(e.target.value) as UserRole)}
-                options={USER_MODULE_ROLES[moduleScope ?? editModule].map((moduleRole) => ({
-                  value: moduleRole,
-                  label: UserRoleLabels[moduleRole],
-                }))}
-              />
-            </div>
+            {(isAdmin || editingUser?.id !== currentUser?.id) && (
+              <div className="user-form-full">
+                <Select
+                  label="System Role"
+                  value={editRole}
+                  onChange={(e) => setEditRole(Number(e.target.value) as UserRole)}
+                  options={roleChoicesFor(
+                    moduleScope ?? editModule,
+                    editingUser ? toUserRole(editingUser.role) : undefined
+                  ).map((moduleRole) => ({
+                    value: moduleRole,
+                    label: UserRoleLabels[moduleRole],
+                  }))}
+                />
+              </div>
+            )}
             {(editRole === UserRole.Customer || !!editingUser?.organizationId) && (
               <div className="user-form-full">
                 <Select
@@ -999,6 +1081,16 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
             )}
 
             {/* Admin can ONLY update his own password after user creation */}
+            {editingUser?.id === currentUser?.id && (
+              <div className="user-form-full">
+                <Input
+                  label="Current Password (needed to change your password, e-mail or username)"
+                  type="password"
+                  value={editCurrentPassword}
+                  onChange={(e) => setEditCurrentPassword(e.target.value)}
+                />
+              </div>
+            )}
             {editingUser?.id === currentUser?.id ? (
               <div className="user-form-full">
                 <Input
@@ -1085,6 +1177,15 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleSc
 
         <form onSubmit={handleChangePassword}>
           <div className="user-form-grid">
+            <div className="user-form-full">
+              <Input
+                label="Current Password"
+                type="password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+              />
+            </div>
             <div className="user-form-full">
               <Input
                 label="New Password"

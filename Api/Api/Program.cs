@@ -1,4 +1,9 @@
+using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
+using Infrustructure.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Api.Authorization;
 using Api.BackgroundServices;
 using Api.Middleware;
@@ -61,9 +66,9 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 {
     options.Password.RequireDigit = true;
     options.Password.RequireLowercase = true;
-    options.Password.RequireUppercase = false;
+    options.Password.RequireUppercase = true;
     options.Password.RequireNonAlphanumeric = false;
-    options.Password.RequiredLength = 6;
+    options.Password.RequiredLength = PasswordRules.MinimumLength;
     options.User.RequireUniqueEmail = true;
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     options.Lockout.MaxFailedAccessAttempts = 5;
@@ -97,6 +102,43 @@ builder.Services.AddAuthentication(options =>
         ValidIssuer = jwtSettings.Issuer,
         ValidAudience = jwtSettings.Audience,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey))
+    };
+
+    // M1: a token is only honoured while the account behind it is unchanged. Deactivating a user,
+    // changing their password, role or organization invalidates tokens issued before the change.
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var principal = context.Principal;
+            var userId = principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+            {
+                context.Fail("Token has no subject.");
+                return;
+            }
+
+            var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = await userManager.FindByIdAsync(userId); // inactive users are filtered out
+            if (user == null || !user.IsActive)
+            {
+                context.Fail("Account is inactive.");
+                return;
+            }
+
+            var tokenPasswordVersion = principal!.FindFirstValue(TokenClaimTypes.PasswordVersion);
+            var tokenRole = principal.FindFirstValue(ClaimTypes.Role);
+            var tokenOrg = principal.FindFirstValue("OrganizationId");
+            var currentOrg = user.OrganizationId?.ToString();
+
+            if (string.IsNullOrEmpty(tokenPasswordVersion) ||
+                !string.Equals(tokenPasswordVersion, TokenClaimTypes.PasswordFingerprint(user.PasswordHash), StringComparison.Ordinal) ||
+                !string.Equals(tokenRole, user.Role.ToString(), StringComparison.Ordinal) ||
+                !string.Equals(tokenOrg ?? string.Empty, currentOrg ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+            {
+                context.Fail("Token was issued before the account changed. Sign in again.");
+            }
+        }
     };
 });
 
@@ -147,28 +189,48 @@ foreach (var host in allowedHosts)
     }
 }
 
-// Explicitly allow the UI during local testing (Vite dev server) and production deployment server.
+// Explicitly allow the UI during local testing (Vite dev server) and the production client (HTTPS only).
 allowedOrigins.AddRange(new[]
 {
     "https://localhost:5173",
     "https://localhost:5163",
     "http://localhost:5173",
     "http://localhost:5163",
-    "http://196.190.251.194:6061",
     "https://196.190.251.194:6061",
-    "http://196.190.251.194:6060",
-    "https://196.190.251.194:6060",
 });
+
+// L1: only the listed origins may call the API from a browser. A "*" in AllowedHosts is a host
+// filter, not an origin, so it is ignored here; list extra origins in Cors:AllowedOrigins.
+var configuredOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+var corsOrigins = allowedOrigins
+    .Concat(configuredOrigins)
+    .Where(origin => origin != "*" && Uri.TryCreate(origin, UriKind.Absolute, out _))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowClientApp", policy =>
     {
-        policy.SetIsOriginAllowed(origin => true)
+        policy.WithOrigins(corsOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
     });
+});
+
+// L2/L3: per-IP rate limits for the anonymous endpoints (login and the public inquiry form).
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(RateLimitPolicies.Login, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy(RateLimitPolicies.PublicForm, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
 });
 
 builder.Services.AddControllers()
@@ -255,6 +317,7 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseCors("AllowClientApp");
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

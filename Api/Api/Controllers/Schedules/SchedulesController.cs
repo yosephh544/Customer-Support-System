@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Api.Authorization;
+using Implementation.Interfaces.Authorization;
 using Implementation.DTO.Common;
 using Implementation.DTO.Schedules;
 using Implementation.Interfaces.Schedules;
@@ -13,11 +14,13 @@ namespace Api.Controllers.Schedules;
 [Authorize]
 public class SchedulesController : ControllerBase
 {
+    private readonly IPermissionService _permissionService;
     private readonly IScheduleService _scheduleService;
 
-    public SchedulesController(IScheduleService scheduleService)
+    public SchedulesController(IScheduleService scheduleService, IPermissionService permissionService)
     {
         _scheduleService = scheduleService;
+        _permissionService = permissionService;
     }
 
     #region Weekly Schedules CRUD
@@ -100,8 +103,9 @@ public class SchedulesController : ControllerBase
     public async Task<IActionResult> RescheduleOverdueTouchpoints()
     {
         var result = await _scheduleService.RescheduleOverdueTouchpointsAsync();
-        var message = result.RescheduledCount > 0
-            ? $"{result.RescheduledCount} missed touchpoint(s) rescheduled to upcoming days."
+        var message = result.RescheduledCount > 0 || result.MissedCount > 0
+            ? $"{result.MissedCount} touchpoint(s) marked missed; {result.RescheduledCount} rescheduled to upcoming days" +
+              (result.UnplacedCount > 0 ? $"; {result.UnplacedCount} waiting for a free slot." : ".")
             : "No overdue pending or skipped touchpoints were found.";
         return Ok(ApiResponse<RescheduleOverdueResultDto>.SuccessResult(result, message));
     }
@@ -176,7 +180,9 @@ public class SchedulesController : ControllerBase
     public async Task<IActionResult> UpdateScheduleItemStatus(Guid itemId, [FromBody] UpdateScheduleItemStatusDto request)
     {
         var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
-        var result = await _scheduleService.UpdateScheduleItemStatusAsync(itemId, currentUserId, request);
+        var canManageAny = !string.IsNullOrEmpty(currentUserId) &&
+                           await _permissionService.HasPermissionAsync(currentUserId, "Schedules.Assign");
+        var result = await _scheduleService.UpdateScheduleItemStatusAsync(itemId, currentUserId, request, canManageAny);
         return Ok(ApiResponse<ScheduleItemDto>.SuccessResult(result, "Schedule item status updated successfully."));
     }
 

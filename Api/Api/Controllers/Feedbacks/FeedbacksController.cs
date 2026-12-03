@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Api.Authorization;
+using Implementation.Interfaces.Authorization;
 using Implementation.DTO.Common;
 using Implementation.DTO.Feedbacks;
 using Implementation.DTO.Tickets;
@@ -15,11 +16,13 @@ namespace Api.Controllers.Feedbacks;
 [Authorize]
 public class FeedbacksController : ControllerBase
 {
+    private readonly IPermissionService _permissionService;
     private readonly IFeedbackService _feedbackService;
 
-    public FeedbacksController(IFeedbackService feedbackService)
+    public FeedbacksController(IFeedbackService feedbackService, IPermissionService permissionService)
     {
         _feedbackService = feedbackService;
+        _permissionService = permissionService;
     }
 
     [HttpGet]
@@ -69,7 +72,14 @@ public class FeedbacksController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateFeedback([FromBody] CreateFeedbackDto request)
     {
-        var result = await _feedbackService.CreateFeedbackAsync(request);
+        var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(currentUserId))
+        {
+            return Unauthorized(ApiResponse.Fail("User is not authenticated.", statusCode: StatusCodes.Status401Unauthorized));
+        }
+
+        var canManageAny = await _permissionService.HasPermissionAsync(currentUserId, "Feedbacks.Edit");
+        var result = await _feedbackService.CreateFeedbackAsync(request, currentUserId, canManageAny);
         return StatusCode(StatusCodes.Status201Created,
             ApiResponse<FeedbackDto>.SuccessResult(result, "Customer feedback recorded successfully.", StatusCodes.Status201Created));
     }

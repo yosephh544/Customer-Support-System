@@ -265,6 +265,7 @@ export const SchedulePlannerPage: React.FC<SchedulePlannerPageProps> = ({ readOn
         const num = Number(item.status);
         if (num === 1 || item.status === 'Completed') return <Badge variant="success" dot>Completed</Badge>;
         if (num === 2 || item.status === 'Skipped') return <Badge variant="neutral">Skipped</Badge>;
+        if (num === 3 || item.status === 'Missed') return <Badge variant="danger">Missed</Badge>;
         return <Badge variant="warning" dot>Pending</Badge>;
       },
     },

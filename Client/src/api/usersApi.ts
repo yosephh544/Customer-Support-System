@@ -20,6 +20,8 @@ export interface UpdateUserInput {
   role?: UserRole;
   organizationId?: string | null;
   password?: string;
+  /** Required by the API when you change your own password, e-mail or username. */
+  currentPassword?: string;
   isActive?: boolean;
 }
 
@@ -29,6 +31,8 @@ export interface UpdateMyProfileInput {
   email?: string;
   phoneNumber?: string;
   password?: string;
+  /** Required by the API when changing the password, e-mail or username. */
+  currentPassword?: string;
 }
 
 export const usersApi = {
@@ -53,8 +57,8 @@ export const usersApi = {
   updateMyProfile: (data: UpdateMyProfileInput) =>
     api.put<UserProfile>('/users/profile', data),
 
-  changePassword: (id: string, newPassword: string) =>
-    api.put<{ success: boolean; message: string }>(`/users/${id}/password`, { newPassword }),
+  changePassword: (id: string, newPassword: string, currentPassword: string) =>
+    api.put<{ success: boolean; message: string }>(`/users/${id}/password`, { newPassword, currentPassword }),
 
   updateUserRole: (id: string, role: UserRole) =>
     api.put<void>(`/users/${id}/roles`, { role: Number(role) }),

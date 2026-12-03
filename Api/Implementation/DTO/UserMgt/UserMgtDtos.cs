@@ -41,7 +41,7 @@ public class CreateUserDto
     public string? Email { get; set; }
 
     [Required]
-    [MinLength(6, ErrorMessage = "Password must be at least 6 characters long.")]
+    [MinLength(PasswordRules.MinimumLength, ErrorMessage = PasswordRules.Description)]
     public string Password { get; set; } = string.Empty;
 
     [Phone]
@@ -80,6 +80,11 @@ public class UpdateUserDto
 
     public string? Password { get; set; }
 
+    /// <summary>Required (M2) when the caller changes their own password, e-mail or username.</summary>
+    public string? CurrentPassword { get; set; }
+
+    public string GetDecryptedCurrentPassword() => string.IsNullOrEmpty(CurrentPassword) ? string.Empty : SecurityHelper.DecryptIfEncrypted(CurrentPassword);
+
     public bool IsActive { get; set; } = true;
 
     public Guid? OrganizationId
@@ -101,10 +106,15 @@ public class UpdateUserDto
 public class ChangePasswordDto
 {
     [Required(ErrorMessage = "New password is required.")]
-    [MinLength(6, ErrorMessage = "Password must be at least 6 characters long.")]
+    [MinLength(PasswordRules.MinimumLength, ErrorMessage = PasswordRules.Description)]
     public string NewPassword { get; set; } = string.Empty;
 
+    /// <summary>Required (M2): the caller's current password.</summary>
+    public string? CurrentPassword { get; set; }
+
     public string GetDecryptedPassword() => SecurityHelper.DecryptIfEncrypted(NewPassword);
+
+    public string GetDecryptedCurrentPassword() => string.IsNullOrEmpty(CurrentPassword) ? string.Empty : SecurityHelper.DecryptIfEncrypted(CurrentPassword);
 }
 
 public class UpdateMyProfileDto
@@ -123,7 +133,12 @@ public class UpdateMyProfileDto
 
     public string? Password { get; set; }
 
+    /// <summary>Required (M2) when changing the password, e-mail or username.</summary>
+    public string? CurrentPassword { get; set; }
+
     public string GetDecryptedPassword() => string.IsNullOrEmpty(Password) ? string.Empty : SecurityHelper.DecryptIfEncrypted(Password);
+
+    public string GetDecryptedCurrentPassword() => string.IsNullOrEmpty(CurrentPassword) ? string.Empty : SecurityHelper.DecryptIfEncrypted(CurrentPassword);
 }
 
 public class UpdateUserRolesDto

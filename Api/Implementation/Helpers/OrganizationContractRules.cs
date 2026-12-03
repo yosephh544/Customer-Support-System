@@ -1,12 +1,47 @@
+using Implementation.Datas;
 using Implementation.DTO.Organizations;
 using Implementation.Exceptions;
 using Infrustructure.Enums;
 using Infrustructure.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace Implementation.Helpers;
 
 public static class OrganizationContractRules
 {
+    /// <summary>
+    /// The single coverage rule used by staff tickets, portal tickets, replies and service requests (M7):
+    /// the organization is active and has a Current contract for this project whose dates include today.
+    /// </summary>
+    public static async Task EnsureProjectCoverageAsync(ApplicationDbContext context, Guid organizationId, Guid projectId)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var organization = await context.Organizations
+            .AsNoTracking()
+            .Where(candidate => candidate.Id == organizationId)
+            .Select(candidate => new
+            {
+                candidate.IsActive,
+                HasCoverage = candidate.Contracts.Any(contract =>
+                    contract.ProjectId == projectId &&
+                    contract.Status == OrganizationContractStatus.Current &&
+                    contract.StartDate <= today &&
+                    contract.EndDate >= today)
+            })
+            .FirstOrDefaultAsync();
+
+        if (organization == null || !organization.IsActive)
+        {
+            throw new ForbiddenException("Support is unavailable because this organization is inactive.");
+        }
+
+        if (!organization.HasCoverage)
+        {
+            throw new ForbiddenException("This project has no active support contract today.");
+        }
+    }
+
     public static void ValidateDates(DateOnly startDate, DateOnly endDate)
     {
         if (startDate == default || endDate == default)

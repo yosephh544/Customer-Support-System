@@ -52,6 +52,9 @@ public class LeadService : ILeadService
         if (!string.IsNullOrWhiteSpace(filter.AssignedSalesUserId))
             query = query.Where(l => l.AssignedSalesUserId == filter.AssignedSalesUserId);
 
+        if (filter.MarketingSourcesOnly)
+            query = query.Where(l => l.Source == LeadSource.Website || l.Source == LeadSource.Campaign || l.Source == LeadSource.InboundInquiry);
+
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
         {
             var term = filter.SearchTerm.Trim().ToLower();
@@ -163,6 +166,21 @@ public class LeadService : ILeadService
 
     public async Task<LeadDto> SubmitPublicLeadAsync(PublicLeadSubmissionDto request)
     {
+        // Anonymous submissions may only credit a campaign that is running right now (L3).
+        if (request.CampaignId.HasValue)
+        {
+            var nowUtc = DateTime.UtcNow;
+            var campaignIsLive = await _context.Campaigns.AnyAsync(c =>
+                c.Id == request.CampaignId.Value &&
+                c.Status == CampaignStatus.Active &&
+                c.StartDate <= nowUtc &&
+                c.EndDate >= nowUtc);
+            if (!campaignIsLive)
+            {
+                request.CampaignId = null;
+            }
+        }
+
         var lead = new Lead
         {
             FullName = request.FullName.Trim(),
@@ -230,6 +248,24 @@ public class LeadService : ILeadService
         {
             var existingOrg = await _context.Organizations.FindAsync(lead.ConvertedOrganizationId.Value);
             throw new BadRequestException($"Lead was already converted to organization: '{existingOrg?.Name ?? "Client"}' on {lead.ConvertedDate:yyyy-MM-dd}.");
+        }
+
+        // Only a deal that is being closed can become a customer (L8).
+        if (lead.Stage is not (LeadStage.Negotiation or LeadStage.Won))
+        {
+            throw new BadRequestException($"Only leads in Negotiation or Won can be converted. This lead is in {lead.Stage}.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.PrimarySupportSpecialistUserId))
+        {
+            var specialistIsSupportStaff = await _context.Users.AnyAsync(u =>
+                u.Id == request.PrimarySupportSpecialistUserId &&
+                u.IsActive &&
+                (u.Role == UserRole.SupportAgent || u.Role == UserRole.SupportHead));
+            if (!specialistIsSupportStaff)
+            {
+                throw new BadRequestException("The primary support specialist must be an active support agent or support head.");
+            }
         }
 
         // 1. Create Organization

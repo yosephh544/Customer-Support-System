@@ -21,7 +21,8 @@ public interface IScheduleService
     Task<PagedResult<ScheduleItemDto>> GetMyScheduleItemsAsync(string userId, ScheduleItemFilterRequest filter);
     Task<ScheduleItemDto> CreateScheduleItemAsync(Guid scheduleId, CreateScheduleItemDto dto);
     Task<ScheduleItemDto> UpdateScheduleItemAsync(Guid itemId, UpdateScheduleItemDto dto);
-    Task<ScheduleItemDto> UpdateScheduleItemStatusAsync(Guid itemId, string currentUserId, UpdateScheduleItemStatusDto dto);
+    /// <summary>Only the touchpoint's assignee may change its status, unless <paramref name="canManageAny"/> (Schedules.Assign).</summary>
+    Task<ScheduleItemDto> UpdateScheduleItemStatusAsync(Guid itemId, string currentUserId, UpdateScheduleItemStatusDto dto, bool canManageAny);
     Task DeleteScheduleItemAsync(Guid itemId);
 }
 

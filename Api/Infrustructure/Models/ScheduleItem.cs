@@ -26,6 +26,12 @@ public class ScheduleItem : BaseEntity
     [MaxLength(500)]
     public string? Notes { get; set; }
 
+    /// <summary>The missed touchpoint this one replaces, when it was rescheduled automatically.</summary>
+    public Guid? RescheduledFromItemId { get; set; }
+
+    /// <summary>How many times this touchpoint has been missed and moved to a new slot.</summary>
+    public int RescheduleCount { get; set; }
+
     // Navigation Properties
     [ForeignKey(nameof(WeeklyScheduleId))]
     public WeeklySchedule WeeklySchedule { get; set; } = null!;

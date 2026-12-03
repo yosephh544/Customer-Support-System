@@ -114,7 +114,8 @@ public class AuthService : IAuthService
             return new AuthResultDto
             {
                 Success = false,
-                Message = "Account is temporarily locked due to multiple failed login attempts. Please try again later."
+                // L2: same answer as a wrong password, so the response does not reveal that the username exists.
+                Message = "Invalid username or password."
             };
         }
 
@@ -192,6 +193,7 @@ public class AuthService : IAuthService
             new(ClaimTypes.Email, user.Email ?? string.Empty),
             new(ClaimTypes.Name, user.FullName),
             new(ClaimTypes.Role, user.Role.ToString()),
+            new(TokenClaimTypes.PasswordVersion, TokenClaimTypes.PasswordFingerprint(user.PasswordHash)),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 

@@ -28,6 +28,26 @@ public class LeadsController : ControllerBase
     private bool RestrictedToOwnLeads =>
         User.IsInRole(nameof(UserRole.Sales)) || User.IsInRole(nameof(UserRole.CustomerRelations));
 
+    // Social Media sees marketing-channel leads only, without deal value, owner or notes (M5).
+    private bool RestrictedToMarketingLeads => User.IsInRole(nameof(UserRole.SocialMedia));
+
+    private static readonly LeadSource[] MarketingSources =
+    {
+        LeadSource.Website,
+        LeadSource.Campaign,
+        LeadSource.InboundInquiry
+    };
+
+    private static LeadDto RedactForMarketing(LeadDto lead)
+    {
+        lead.EstimatedValueETB = 0m;
+        lead.AssignedSalesUserId = null;
+        lead.AssignedSalesUserName = null;
+        lead.Notes = null;
+        lead.LostReason = null;
+        return lead;
+    }
+
     // Heads (and admins/directors) own the pipeline: creating, assigning, and full edits.
     private bool CanManagePipeline =>
         User.IsInRole(nameof(UserRole.MarketingHead)) ||
@@ -48,7 +68,20 @@ public class LeadsController : ControllerBase
             filter.AssignedSalesUserId = CurrentUserId;
         }
 
+        if (RestrictedToMarketingLeads)
+        {
+            filter.MarketingSourcesOnly = true;
+        }
+
         var result = await _leadService.GetLeadsAsync(filter);
+        if (RestrictedToMarketingLeads)
+        {
+            foreach (var lead in result.Items)
+            {
+                RedactForMarketing(lead);
+            }
+        }
+
         return Ok(ApiResponse<PagedResult<LeadDto>>.SuccessResult(result));
     }
 
@@ -58,6 +91,13 @@ public class LeadsController : ControllerBase
     public async Task<IActionResult> GetPipelineSummary()
     {
         var result = await _leadService.GetPipelineSummaryAsync(RestrictedToOwnLeads ? CurrentUserId : null);
+        if (RestrictedToMarketingLeads)
+        {
+            // Social Media gets counts and channel mix, not deal values.
+            result.TotalPipelineValueETB = 0m;
+            result.WonRevenueETB = 0m;
+            result.StageValuesETB = new Dictionary<string, decimal>();
+        }
         return Ok(ApiResponse<LeadPipelineSummaryDto>.SuccessResult(result));
     }
 
@@ -73,6 +113,15 @@ public class LeadsController : ControllerBase
             !string.Equals(result.AssignedSalesUserId, CurrentUserId, StringComparison.OrdinalIgnoreCase))
         {
             return Forbidden("You can only view leads assigned to you.");
+        }
+
+        if (RestrictedToMarketingLeads)
+        {
+            if (!MarketingSources.Contains(result.Source))
+            {
+                return Forbidden("You can only view leads from marketing channels.");
+            }
+            RedactForMarketing(result);
         }
 
         return Ok(ApiResponse<LeadDto>.SuccessResult(result));

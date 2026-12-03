@@ -1,3 +1,4 @@
+using Implementation.Helpers;
 using System.ComponentModel.DataAnnotations;
 using Infrustructure.Enums;
 
@@ -14,7 +15,7 @@ public class RegisterRequestDto
     public string Email { get; set; } = string.Empty;
 
     [Required]
-    [MinLength(6)]
+    [MinLength(PasswordRules.MinimumLength)]
     public string Password { get; set; } = string.Empty;
 
     public UserRole Role { get; set; } = UserRole.SupportAgent;

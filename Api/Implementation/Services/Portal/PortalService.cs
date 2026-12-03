@@ -3,6 +3,7 @@ using Implementation.DTO.Common;
 using Implementation.DTO.Portal;
 using Implementation.DTO.Tickets;
 using Implementation.Exceptions;
+using Implementation.Helpers;
 using Implementation.Interfaces.Notifications;
 using Implementation.Interfaces.Portal;
 using Implementation.Interfaces.Tickets;
@@ -99,7 +100,7 @@ public class PortalService : IPortalService
             PendingRequestsCount = pendingRequests,
             BreachedTicketsCount = breachedTickets,
             ActiveProjects = projectSummaries,
-            RecentTickets = recentTicketDtos.Items.ToList()
+            RecentTickets = recentTicketDtos.Items.Select(SanitizeForPortal).ToList()
         };
     }
 
@@ -107,7 +108,12 @@ public class PortalService : IPortalService
     {
         // Enforce organization multi-tenant constraint
         filter.OrganizationId = organizationId;
-        return await _ticketService.GetTicketsAsync(filter);
+        var result = await _ticketService.GetTicketsAsync(filter);
+        foreach (var ticket in result.Items)
+        {
+            SanitizeForPortal(ticket);
+        }
+        return result;
     }
 
     public async Task<TicketDto> SubmitClientTicketAsync(Guid organizationId, string userId, CreatePortalTicketDto request)
@@ -116,16 +122,21 @@ public class PortalService : IPortalService
         if (project == null)
             throw new BadRequestException("Selected project does not belong to your organization.");
 
+        var customerSaysBlocker = request.Priority >= TicketPriority.Blocker;
+
         var createDto = new CreateTicketDto
         {
             OrganizationId = organizationId,
             ProjectId = request.ProjectId,
             ProjectModuleId = request.ProjectModuleId,
             Title = request.Title.Trim(),
-            Description = request.Description.Trim(),
+            Description = customerSaysBlocker
+                ? request.Description.Trim() + "\n\n[Customer marked this as a Blocker. Confirm and raise the priority during triage.]"
+                : request.Description.Trim(),
             Category = request.Category,
             FailureType = request.FailureType,
-            Priority = request.Priority,
+            // Customers can request up to High; Blocker (the tightest SLA) is set by support staff after triage (L7).
+            Priority = customerSaysBlocker ? TicketPriority.High : request.Priority,
             Channel = SupportChannel.WebPortal
         };
 
@@ -145,7 +156,7 @@ public class PortalService : IPortalService
             _logger.LogWarning(ex, "Failed to send notification for client portal ticket");
         }
 
-        return ticket;
+        return SanitizeForPortal(ticket);
     }
 
     public async Task<TicketDto> GetClientTicketByIdAsync(Guid organizationId, Guid ticketId)
@@ -156,27 +167,25 @@ public class PortalService : IPortalService
 
         var ticketDto = await _ticketService.GetTicketByIdAsync(ticketId);
 
-        // Strictly strip out internal staff notes from client view
-        ticketDto.RecentMessages = ticketDto.RecentMessages
-            .Where(m => !m.IsInternalNote)
-            .ToList();
-
-        return ticketDto;
+        // Strips internal staff notes and staff identifiers from the client view
+        return SanitizeForPortal(ticketDto);
     }
 
     public async Task<TicketMessageDto> AddClientTicketMessageAsync(Guid organizationId, Guid ticketId, string userId, string message)
     {
-        await EnsureOrganizationSupportIsActiveAsync(organizationId);
-
         var ticket = await _context.Tickets.FirstOrDefaultAsync(t => t.Id == ticketId && t.OrganizationId == organizationId);
         if (ticket == null)
             throw new NotFoundException("Support ticket not found.");
 
-        return await _ticketService.AddMessageAsync(ticketId, new CreateTicketMessageDto
+        await OrganizationContractRules.EnsureProjectCoverageAsync(_context, organizationId, ticket.ProjectId);
+
+        var created = await _ticketService.AddMessageAsync(ticketId, new CreateTicketMessageDto
         {
             Message = message.Trim(),
             IsInternalNote = false // Clients can NEVER submit internal staff notes
         }, userId);
+        created.SenderUserId = string.Empty;
+        return created;
     }
 
     public async Task<List<PortalServiceRequestDto>> GetClientServiceRequestsAsync(Guid organizationId)
@@ -195,11 +204,11 @@ public class PortalService : IPortalService
 
     public async Task<PortalServiceRequestDto> SubmitServiceRequestAsync(Guid organizationId, string userId, CreatePortalServiceRequestDto request)
     {
-        await EnsureOrganizationSupportIsActiveAsync(organizationId);
-
         var project = await _context.Projects.FirstOrDefaultAsync(p => p.Id == request.ProjectId && p.Organizations.Any(o => o.Id == organizationId));
         if (project == null)
             throw new BadRequestException("Selected project does not belong to your organization.");
+
+        await OrganizationContractRules.EnsureProjectCoverageAsync(_context, organizationId, project.Id);
 
         var serviceRequest = new PortalServiceRequest
         {
@@ -236,34 +245,6 @@ public class PortalService : IPortalService
         }
 
         return await GetServiceRequestByIdAsync(serviceRequest.Id);
-    }
-
-    private async Task EnsureOrganizationSupportIsActiveAsync(Guid organizationId)
-    {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-
-        var organization = await _context.Organizations
-            .AsNoTracking()
-            .Where(candidate => candidate.Id == organizationId)
-            .Select(candidate => new
-            {
-                candidate.IsActive,
-                HasActiveCoverage = candidate.Contracts.Any(contract =>
-                    contract.Status == OrganizationContractStatus.Current &&
-                    contract.StartDate <= today &&
-                    contract.EndDate >= today)
-            })
-            .FirstOrDefaultAsync();
-
-        if (organization == null || !organization.IsActive)
-        {
-            throw new ForbiddenException("Support is unavailable because this organization is inactive.");
-        }
-
-        if (!organization.HasActiveCoverage)
-        {
-            throw new ForbiddenException("Support is available only during the organization's active contract dates.");
-        }
     }
 
     public async Task<PortalServiceRequestDto> ReviewServiceRequestAsync(Guid requestId, ReviewPortalServiceRequestDto request, string reviewerUserId)
@@ -319,6 +300,25 @@ public class PortalService : IPortalService
             .FirstAsync(r => r.Id == id);
 
         return MapToDto(request);
+    }
+
+    /// <summary>
+    /// Customers see who is handling a ticket by name only. Staff user ids and e-mail
+    /// addresses, and internal notes, never leave through the portal.
+    /// </summary>
+    private static TicketDto SanitizeForPortal(TicketDto ticket)
+    {
+        ticket.AssignedToUserId = null;
+        ticket.AssignedToUserEmail = null;
+        ticket.RecentMessages = ticket.RecentMessages
+            .Where(m => !m.IsInternalNote)
+            .Select(m =>
+            {
+                m.SenderUserId = string.Empty;
+                return m;
+            })
+            .ToList();
+        return ticket;
     }
 
     private static PortalServiceRequestDto MapToDto(PortalServiceRequest r)

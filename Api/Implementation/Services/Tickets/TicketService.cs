@@ -2,11 +2,15 @@ using Implementation.Datas;
 using Implementation.DTO.Common;
 using Implementation.DTO.Tickets;
 using Implementation.Exceptions;
+using Implementation.Helpers;
 using Implementation.Interfaces.Notifications;
 using Implementation.Interfaces.Tickets;
 using Infrustructure.Enums;
 using Infrustructure.Models;
+using System.Data;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace Implementation.Services.Tickets;
@@ -148,7 +152,20 @@ public class TicketService : ITicketService
         if (!projectBelongsToOrganization)
             throw new BadRequestException("Project does not belong to the specified organization.");
 
-        await EnsureOrganizationSupportIsActiveAsync(request.OrganizationId);
+        await OrganizationContractRules.EnsureProjectCoverageAsync(_context, request.OrganizationId, project.Id);
+
+        if (request.ProjectModuleId.HasValue)
+        {
+            var moduleBelongsToProject = await _context.ProjectModules
+                .AnyAsync(module => module.Id == request.ProjectModuleId.Value && module.ProjectId == project.Id);
+            if (!moduleBelongsToProject)
+                throw new BadRequestException("The selected module does not belong to this project.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.AssignedToUserId))
+        {
+            await EnsureAssignableSupportStaffAsync(request.AssignedToUserId);
+        }
 
         var nowUtc = DateTime.UtcNow;
 
@@ -161,9 +178,7 @@ public class TicketService : ITicketService
         // Ethiopian business-hour SLA deadline calculation
         var slaDeadline = _slaCalculator.CalculateDeadline(nowUtc, request.Priority);
 
-        // Sequential ticket number generation
-        var countThisMonth = await _context.Tickets.CountAsync(t => t.CreatedAt.Year == nowUtc.Year && t.CreatedAt.Month == nowUtc.Month);
-        var ticketNumber = $"DAF-TCK-{nowUtc:yyMM}-{(countThisMonth + 1):D4}";
+        var ticketNumber = await NextTicketNumberAsync(nowUtc);
 
         var ticket = new Ticket
         {
@@ -189,7 +204,21 @@ public class TicketService : ITicketService
         };
 
         _context.Tickets.Add(ticket);
-        await _context.SaveChangesAsync();
+
+        // The counter already gives each ticket its own number; the unique index stays as a
+        // backstop, and a rare clash (for example a number typed in by hand) takes the next one (L6).
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await _context.SaveChangesAsync();
+                break;
+            }
+            catch (DbUpdateException) when (attempt < 5)
+            {
+                ticket.TicketNumber = await NextTicketNumberAsync(nowUtc);
+            }
+        }
 
         // Send notification to assigned specialist if assigned immediately
         if (!string.IsNullOrWhiteSpace(ticket.AssignedToUserId))
@@ -203,31 +232,95 @@ public class TicketService : ITicketService
         return await GetTicketByIdAsync(ticket.Id);
     }
 
-    private async Task EnsureOrganizationSupportIsActiveAsync(Guid organizationId)
+    /// <summary>Tickets may only be assigned to active support staff (H3).</summary>
+    private async Task EnsureAssignableSupportStaffAsync(string userId)
     {
-        var organization = await _context.Organizations
-            .AsNoTracking()
-            .Where(candidate => candidate.Id == organizationId)
-            .Select(candidate => new
-            {
-                candidate.IsActive,
-                LatestContract = candidate.Contracts
-                    .OrderByDescending(contract => contract.CreatedAt)
-                    .Select(contract => new { contract.StartDate, contract.EndDate })
-                    .FirstOrDefault()
-            })
-            .FirstOrDefaultAsync();
+        var isSupportStaff = await _context.Users.AnyAsync(user =>
+            user.Id == userId &&
+            user.IsActive &&
+            (user.Role == UserRole.SupportAgent || user.Role == UserRole.SupportHead));
+        if (!isSupportStaff)
+            throw new BadRequestException("Tickets can only be assigned to an active support agent or support head.");
+    }
 
-        if (organization == null || !organization.IsActive)
+    /// <summary>Only https links are stored, so a javascript: or data: URL can never be rendered as a link (L5).</summary>
+    private static string? NormalizeAttachmentUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return null;
+
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            throw new BadRequestException("Attachment links must be https URLs.");
+
+        return uri.ToString();
+    }
+
+    /// <summary>
+    /// Hands out the next ticket number for the month (L6). On SQL Server one counter row per
+    /// month is incremented under a lock, so two tickets created at the same moment always get
+    /// different numbers. The counter starts after the highest number already used that month.
+    /// </summary>
+    private async Task<string> NextTicketNumberAsync(DateTime nowUtc)
+    {
+        var period = nowUtc.ToString("yyMM", CultureInfo.InvariantCulture);
+        var prefix = $"DAF-TCK-{period}-";
+
+        if (!_context.Database.IsRelational())
         {
-            throw new ForbiddenException("Support is unavailable because this organization is inactive.");
+            // Non-relational providers (the in-memory test database) have no locking; scan instead.
+            var numbersThisMonth = await _context.Tickets
+                .IgnoreQueryFilters()
+                .Where(t => t.TicketNumber.StartsWith(prefix))
+                .Select(t => t.TicketNumber)
+                .ToListAsync();
+            var highest = numbersThisMonth
+                .Select(n => int.TryParse(n.Substring(prefix.Length), out var value) ? value : 0)
+                .DefaultIfEmpty(0)
+                .Max();
+            return $"{prefix}{highest + 1:D4}";
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        if (organization.LatestContract != null &&
-            (today < organization.LatestContract.StartDate || today > organization.LatestContract.EndDate))
+        var connection = _context.Database.GetDbConnection();
+        var openedHere = connection.State != ConnectionState.Open;
+        if (openedHere)
+            await connection.OpenAsync();
+
+        try
         {
-            throw new ForbiddenException("Support is available only during the organization's active contract dates.");
+            await using var command = connection.CreateCommand();
+            command.Transaction = _context.Database.CurrentTransaction?.GetDbTransaction();
+            command.CommandText = @"
+SET NOCOUNT ON;
+BEGIN TRAN;
+DECLARE @seed int = ISNULL((
+    SELECT MAX(TRY_CAST(SUBSTRING(TicketNumber, LEN(@prefix) + 1, 20) AS int))
+    FROM Tickets
+    WHERE TicketNumber LIKE @prefix + '%'), 0);
+IF NOT EXISTS (SELECT 1 FROM TicketNumberCounters WITH (UPDLOCK, HOLDLOCK) WHERE Period = @period)
+    INSERT INTO TicketNumberCounters (Period, LastValue) VALUES (@period, @seed);
+UPDATE TicketNumberCounters
+SET LastValue = CASE WHEN LastValue < @seed THEN @seed ELSE LastValue END + 1
+OUTPUT inserted.LastValue
+WHERE Period = @period;
+COMMIT;";
+
+            var periodParameter = command.CreateParameter();
+            periodParameter.ParameterName = "@period";
+            periodParameter.Value = period;
+            command.Parameters.Add(periodParameter);
+
+            var prefixParameter = command.CreateParameter();
+            prefixParameter.ParameterName = "@prefix";
+            prefixParameter.Value = prefix;
+            command.Parameters.Add(prefixParameter);
+
+            var next = Convert.ToInt32(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
+            return $"{prefix}{next:D4}";
+        }
+        finally
+        {
+            if (openedHere)
+                await connection.CloseAsync();
         }
     }
 
@@ -239,6 +332,13 @@ public class TicketService : ITicketService
 
         var previousAssignee = ticket.AssignedToUserId;
         var previousPriority = ticket.Priority;
+        var previousStatus = ticket.Status;
+
+        if (!string.IsNullOrWhiteSpace(request.AssignedToUserId) &&
+            !string.Equals(request.AssignedToUserId, previousAssignee, StringComparison.Ordinal))
+        {
+            await EnsureAssignableSupportStaffAsync(request.AssignedToUserId);
+        }
 
         ticket.Title = request.Title.Trim();
         ticket.Description = request.Description.Trim();
@@ -250,11 +350,25 @@ public class TicketService : ITicketService
         ticket.ResolutionSummary = request.ResolutionSummary;
         ticket.UpdatedAt = DateTime.UtcNow;
 
-        // Recalculate SLA if priority changed and ticket is not resolved
+        // A priority change may tighten the SLA deadline but never extend it, and a breach that
+        // already happened is never cleared (H3).
         if (previousPriority != request.Priority && ticket.Status != TicketStatus.Resolved && ticket.Status != TicketStatus.Closed)
         {
-            ticket.SlaDeadline = _slaCalculator.CalculateDeadline(ticket.CreatedAt, request.Priority);
-            ticket.SlaBreached = DateTime.UtcNow > ticket.SlaDeadline;
+            var recalculated = _slaCalculator.CalculateDeadline(ticket.CreatedAt, request.Priority);
+            if (recalculated < ticket.SlaDeadline)
+            {
+                ticket.SlaDeadline = recalculated;
+            }
+            ticket.SlaBreached = ticket.SlaBreached || DateTime.UtcNow > ticket.SlaDeadline;
+        }
+
+        if (previousPriority != request.Priority || previousStatus != request.Status ||
+            !string.Equals(previousAssignee, request.AssignedToUserId, StringComparison.Ordinal))
+        {
+            _logger.LogWarning(
+                "AUDIT: ticket {TicketNumber} changed by {UserId}. Priority {OldPriority}->{NewPriority}, status {OldStatus}->{NewStatus}, assignee {OldAssignee}->{NewAssignee}.",
+                ticket.TicketNumber, currentUserId, previousPriority, request.Priority, previousStatus, request.Status,
+                previousAssignee ?? "none", request.AssignedToUserId ?? "none");
         }
 
         if (ticket.Status == TicketStatus.Resolved && !ticket.ResolvedAt.HasValue)
@@ -282,9 +396,7 @@ public class TicketService : ITicketService
         if (ticket == null)
             throw new NotFoundException("Ticket not found.");
 
-        var user = await _context.Users.FindAsync(request.AssignedToUserId);
-        if (user == null)
-            throw new NotFoundException("Specialist user not found.");
+        await EnsureAssignableSupportStaffAsync(request.AssignedToUserId);
 
         ticket.AssignedToUserId = request.AssignedToUserId;
         if (ticket.Status == TicketStatus.New)
@@ -416,7 +528,7 @@ public class TicketService : ITicketService
             SenderUserId = currentUserId,
             IsInternalNote = request.IsInternalNote,
             Message = request.Message.Trim(),
-            AttachmentUrl = request.AttachmentUrl,
+            AttachmentUrl = NormalizeAttachmentUrl(request.AttachmentUrl),
             CreatedAt = DateTime.UtcNow
         };
 

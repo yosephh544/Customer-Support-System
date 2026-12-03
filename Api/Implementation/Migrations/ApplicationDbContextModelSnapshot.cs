@@ -45,6 +45,12 @@ namespace Implementation.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("LockoutEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("LockoutEnd")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("NormalizedUserName")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
@@ -707,6 +713,14 @@ namespace Implementation.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<int>("RescheduleCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<Guid?>("RescheduledFromItemId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("ScheduledDate")
                         .HasColumnType("datetime2");
 
@@ -724,6 +738,8 @@ namespace Implementation.Migrations
                     b.HasIndex("AssignedUserId");
 
                     b.HasIndex("ContactPersonId");
+
+                    b.HasIndex("RescheduledFromItemId");
 
                     b.HasIndex("Status");
 
@@ -981,6 +997,20 @@ namespace Implementation.Migrations
                     b.HasIndex("TicketId");
 
                     b.ToTable("TicketMessages");
+                });
+
+            modelBuilder.Entity("Infrustructure.Models.TicketNumberCounter", b =>
+                {
+                    b.Property<string>("Period")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("LastValue")
+                        .HasColumnType("int");
+
+                    b.HasKey("Period");
+
+                    b.ToTable("TicketNumberCounters", (string)null);
                 });
 
             modelBuilder.Entity("Infrustructure.Models.WeeklySchedule", b =>

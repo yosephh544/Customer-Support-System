@@ -62,6 +62,41 @@ public class UsersController : ControllerBase
                 statusCode: StatusCodes.Status403Forbidden));
     }
 
+    private ObjectResult Forbidden(string message)
+    {
+        return StatusCode(
+            StatusCodes.Status403Forbidden,
+            ApiResponse.Fail(message, statusCode: StatusCodes.Status403Forbidden));
+    }
+
+    private static bool ChangesSignInDetails(UserDetailsDto current, string? newPassword, string? newEmail, string? newUserName)
+    {
+        return !string.IsNullOrWhiteSpace(newPassword) ||
+               (!string.IsNullOrWhiteSpace(newEmail) &&
+                !string.Equals(newEmail.Trim(), current.Email, StringComparison.OrdinalIgnoreCase)) ||
+               (!string.IsNullOrWhiteSpace(newUserName) &&
+                !string.Equals(newUserName.Trim(), current.UserName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool IsModuleHead(UserRole role) => role is UserRole.MarketingHead or UserRole.SupportHead;
+
+    private static bool IsModuleHead(string roleName) =>
+        Enum.TryParse<UserRole>(roleName, true, out var parsedRole) && IsModuleHead(parsedRole);
+
+    // A module head manages the non-head roles of their own module. Heads themselves are
+    // registered and managed only by an administrator.
+    private static bool IsRoleManageable(string roleName, HashSet<UserRole> allowedRoles) =>
+        IsRoleInScope(roleName, allowedRoles) && !IsModuleHead(roleName);
+
+    private ObjectResult? RequireAdminForHeadRole(UserRole? requestedRole)
+    {
+        if (requestedRole.HasValue && IsModuleHead(requestedRole.Value) && !User.IsInRole(AppRoles.Admin))
+        {
+            return Forbidden("Only an administrator can register or assign a module head.");
+        }
+        return null;
+    }
+
     private static bool IsRoleInScope(string roleName, HashSet<UserRole> allowedRoles)
     {
         return Enum.TryParse<UserRole>(roleName, true, out var parsedRole) && allowedRoles.Contains(parsedRole);
@@ -98,6 +133,13 @@ public class UsersController : ControllerBase
             }
         }
 
+        // Anyone may read their own record; reading someone else's needs Users.View.
+        if (targetId != currentUserId &&
+            (string.IsNullOrEmpty(currentUserId) || !await _permissionService.HasPermissionAsync(currentUserId, "Users.View")))
+        {
+            return Forbidden("You do not have permission to view other users.");
+        }
+
         var result = await _userService.GetUserByIdAsync(targetId);
 
         var module = GetManagedModule();
@@ -124,10 +166,28 @@ public class UsersController : ControllerBase
             requestedRole = parsedRole;
         }
 
+        if (RequireAdminForHeadRole(requestedRole) is { } headDenied)
+        {
+            return headDenied;
+        }
+
         var module = GetManagedModule();
         if (module.HasValue && !module.Value.Roles.Contains(requestedRole))
         {
             return ModuleScopeViolation(module.Value.Label);
+        }
+
+        // Direct permissions on a new account are a permission grant: the caller needs
+        // Users.ManagePermissions and must already hold every permission being granted.
+        if (request.DirectPermissions is { Count: > 0 })
+        {
+            var actingUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(actingUserId))
+            {
+                return Unauthorized(ApiResponse.Fail("User is not authenticated.", statusCode: StatusCodes.Status401Unauthorized));
+            }
+
+            await _permissionService.EnsureCanGrantPermissionsAsync(actingUserId, request.GetDecryptedDirectPermissions());
         }
 
         var result = await _userService.CreateUserAsync(request);
@@ -143,6 +203,14 @@ public class UsersController : ControllerBase
         if (string.IsNullOrEmpty(targetId))
         {
             return Unauthorized(ApiResponse.Fail("User is not authenticated.", statusCode: StatusCodes.Status401Unauthorized));
+        }
+
+        // M2: changing the password, e-mail or username needs the current password, so a stolen
+        // token alone cannot take over the account.
+        var me = await _userService.GetUserByIdAsync(targetId);
+        if (ChangesSignInDetails(me, request.Password, request.Email, request.UserName))
+        {
+            await _userService.VerifyCurrentPasswordAsync(targetId, request.GetDecryptedCurrentPassword());
         }
 
         // Map to UpdateUserDto with Role explicitly null - regular users can never modify their own role
@@ -179,11 +247,25 @@ public class UsersController : ControllerBase
             return BadRequest(ApiResponse.Fail("Administrators can only update their own password. You cannot modify another user's password after account creation.", statusCode: StatusCodes.Status400BadRequest));
         }
 
+        if (RequireAdminForHeadRole(request.Role) is { } headDenied)
+        {
+            return headDenied;
+        }
+
+        if (targetId == currentUserId)
+        {
+            var me = await _userService.GetUserByIdAsync(targetId);
+            if (ChangesSignInDetails(me, request.Password, request.Email, request.UserName))
+            {
+                await _userService.VerifyCurrentPasswordAsync(targetId, request.GetDecryptedCurrentPassword());
+            }
+        }
+
         var module = GetManagedModule();
         if (module.HasValue)
         {
             var existing = await _userService.GetUserByIdAsync(targetId);
-            if (!IsRoleInScope(existing.Role, module.Value.Roles))
+            if (!IsRoleManageable(existing.Role, module.Value.Roles))
             {
                 return ModuleScopeViolation(module.Value.Label);
             }
@@ -216,6 +298,7 @@ public class UsersController : ControllerBase
             return BadRequest(ApiResponse.Fail("Administrators can only update their own password. You cannot modify another user's password after account creation.", statusCode: StatusCodes.Status400BadRequest));
         }
 
+        await _userService.VerifyCurrentPasswordAsync(targetId, request.GetDecryptedCurrentPassword());
         await _userService.ChangePasswordAsync(targetId, request);
         return Ok(ApiResponse.Ok("User password changed successfully."));
     }
@@ -229,7 +312,7 @@ public class UsersController : ControllerBase
         if (module.HasValue)
         {
             var existing = await _userService.GetUserByIdAsync(id);
-            if (!IsRoleInScope(existing.Role, module.Value.Roles))
+            if (!IsRoleManageable(existing.Role, module.Value.Roles))
             {
                 return ModuleScopeViolation(module.Value.Label);
             }
@@ -246,11 +329,19 @@ public class UsersController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UpdateRoles(string id, [FromBody] UpdateUserRolesDto request)
     {
+        var requestedRoleForHeadCheck = request.Roles?.FirstOrDefault() ?? request.Role?.ToString();
+        if (!string.IsNullOrWhiteSpace(requestedRoleForHeadCheck) &&
+            Enum.TryParse<UserRole>(requestedRoleForHeadCheck, true, out var requestedRoleValue) &&
+            RequireAdminForHeadRole(requestedRoleValue) is { } headDenied)
+        {
+            return headDenied;
+        }
+
         var module = GetManagedModule();
         if (module.HasValue)
         {
             var existing = await _userService.GetUserByIdAsync(id);
-            if (!IsRoleInScope(existing.Role, module.Value.Roles))
+            if (!IsRoleManageable(existing.Role, module.Value.Roles))
             {
                 return ModuleScopeViolation(module.Value.Label);
             }
@@ -271,13 +362,29 @@ public class UsersController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<UserPermissionsDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUserPermissions(string id)
     {
-        var targetId = id;
-        if (id.Equals("me", StringComparison.OrdinalIgnoreCase))
+        var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(currentUserId))
         {
-            targetId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(targetId))
+            return Unauthorized(ApiResponse.Fail("User is not authenticated.", statusCode: StatusCodes.Status401Unauthorized));
+        }
+
+        var targetId = id.Equals("me", StringComparison.OrdinalIgnoreCase) ? currentUserId : id;
+
+        if (targetId != currentUserId)
+        {
+            if (!await _permissionService.HasPermissionAsync(currentUserId, "Users.View"))
             {
-                return Unauthorized(ApiResponse.Fail("User is not authenticated.", statusCode: StatusCodes.Status401Unauthorized));
+                return Forbidden("You do not have permission to view other users' permissions.");
+            }
+
+            var module = GetManagedModule();
+            if (module.HasValue)
+            {
+                var existing = await _userService.GetUserByIdAsync(targetId);
+                if (!IsRoleInScope(existing.Role, module.Value.Roles))
+                {
+                    return ModuleScopeViolation(module.Value.Label);
+                }
             }
         }
 
@@ -290,8 +397,25 @@ public class UsersController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<UserPermissionsDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateUserPermissions(string id, [FromBody] UpdateUserPermissionsDto request)
     {
+        var actingUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(actingUserId))
+        {
+            return Unauthorized(ApiResponse.Fail("User is not authenticated.", statusCode: StatusCodes.Status401Unauthorized));
+        }
+
+        var module = GetManagedModule();
+        if (module.HasValue)
+        {
+            var existing = await _userService.GetUserByIdAsync(id);
+            if (!IsRoleManageable(existing.Role, module.Value.Roles))
+            {
+                return ModuleScopeViolation(module.Value.Label);
+            }
+        }
+
+        // The service refuses self-grants, "*", unknown ids and permissions the caller does not hold.
         var decryptedPermissions = request.GetDecryptedPermissions();
-        await _permissionService.SetUserDirectPermissionsAsync(id, decryptedPermissions);
+        await _permissionService.SetUserDirectPermissionsAsync(actingUserId, id, decryptedPermissions);
         var permissions = await _permissionService.GetUserPermissionsAsync(id);
         return Ok(ApiResponse<UserPermissionsDto>.SuccessResult(permissions, "User direct permissions updated successfully."));
     }
@@ -305,7 +429,7 @@ public class UsersController : ControllerBase
         if (module.HasValue)
         {
             var existing = await _userService.GetUserByIdAsync(id);
-            if (!IsRoleInScope(existing.Role, module.Value.Roles))
+            if (!IsRoleManageable(existing.Role, module.Value.Roles))
             {
                 return ModuleScopeViolation(module.Value.Label);
             }

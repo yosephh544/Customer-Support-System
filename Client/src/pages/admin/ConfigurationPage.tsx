@@ -58,6 +58,7 @@ export const ConfigurationPage: React.FC = () => {
   const [contractRenewalNoticeDays, setContractRenewalNoticeDays] = useState('30');
   const [renewalRemindersEnabled, setRenewalRemindersEnabled] = useState(true);
   const [notifyAdmins, setNotifyAdmins] = useState(false);
+  const [scheduleTimeZone, setScheduleTimeZone] = useState('Africa/Addis_Ababa');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [pageError, setPageError] = useState<{ message: string; details?: string[] } | null>(null);
@@ -71,6 +72,7 @@ export const ConfigurationPage: React.FC = () => {
     setContractRenewalNoticeDays(String(config.contractRenewalNoticeDays ?? 30));
     setRenewalRemindersEnabled(config.renewalRemindersEnabled ?? true);
     setNotifyAdmins(config.notifyAdminsOnContractEvents ?? false);
+    setScheduleTimeZone(config.scheduleTimeZone || 'Africa/Addis_Ababa');
   };
 
   const loadConfiguration = async () => {
@@ -92,6 +94,12 @@ export const ConfigurationPage: React.FC = () => {
   useEffect(() => {
     loadConfiguration();
   }, []);
+
+  const timeZoneOptions = useMemo(() => {
+    const zones = ['Africa/Addis_Ababa', 'Africa/Nairobi', 'Africa/Cairo', 'Africa/Lagos', 'Europe/London', 'UTC'];
+    if (scheduleTimeZone && !zones.includes(scheduleTimeZone)) zones.unshift(scheduleTimeZone);
+    return zones.map((zone) => ({ value: zone, label: zone.replace('_', ' ') }));
+  }, [scheduleTimeZone]);
 
   const hourOptions = useMemo(() => {
     const current = parseInt(startHour, 10);
@@ -150,6 +158,7 @@ export const ConfigurationPage: React.FC = () => {
         contractRenewalNoticeDays: parseInt(contractRenewalNoticeDays, 10),
         renewalRemindersEnabled,
         notifyAdminsOnContractEvents: notifyAdmins,
+        scheduleTimeZone,
       });
       setConfiguration(updated);
       setSuccessMessage('Settings saved.');
@@ -220,6 +229,14 @@ export const ConfigurationPage: React.FC = () => {
                 value={startHour}
                 onChange={(event) => setStartHour(event.target.value)}
                 helperText="First visit of the day."
+                disabled={isLoading || isSaving}
+              />
+              <Select
+                label="Time zone"
+                options={timeZoneOptions}
+                value={scheduleTimeZone}
+                onChange={(event) => setScheduleTimeZone(event.target.value)}
+                helperText="Touchpoint times and missed checks follow this zone."
                 disabled={isLoading || isSaving}
               />
               <div className="config-grid">

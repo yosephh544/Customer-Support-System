@@ -188,6 +188,7 @@ export const MyTouchpointsPage: React.FC = () => {
     const num = Number(s);
     if (num === 1 || s === 'Completed') return <Badge variant="success" dot>Completed</Badge>;
     if (num === 2 || s === 'Skipped') return <Badge variant="neutral">Skipped</Badge>;
+    if (num === 3 || s === 'Missed') return <Badge variant="danger">Missed</Badge>;
     return <Badge variant="warning" dot>Pending</Badge>;
   };
 
@@ -245,6 +246,8 @@ export const MyTouchpointsPage: React.FC = () => {
           variant="outline"
           size="sm"
           onClick={() => handleOpenTicketDetails(item)}
+          disabled={Number(item.status) === 3 || item.status === 'Missed'}
+          title={Number(item.status) === 3 || item.status === 'Missed' ? 'Missed. It has been rescheduled; update the new touchpoint.' : undefined}
         >
           Update
         </Button>
@@ -258,7 +261,8 @@ export const MyTouchpointsPage: React.FC = () => {
       const num = Number(i.status);
       const isCompleted = num === 1 || String(i.status).toLowerCase() === 'completed' || String(i.status).toLowerCase() === 'resolved';
       const isSkipped = num === 2 || String(i.status).toLowerCase() === 'skipped';
-      const statusLabel = isCompleted ? 'Completed' : isSkipped ? 'Skipped' : 'Pending';
+      const isMissed = num === 3 || String(i.status).toLowerCase() === 'missed';
+      const statusLabel = isCompleted ? 'Completed' : isSkipped ? 'Skipped' : isMissed ? 'Missed' : 'Pending';
 
       return [
         i.organizationName || 'Client Org',

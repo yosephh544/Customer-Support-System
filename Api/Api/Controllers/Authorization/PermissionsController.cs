@@ -78,9 +78,16 @@ public class PermissionsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateRolePermissions([FromBody] UpdateRolePermissionsDto request)
     {
-        // Decrypt incoming permissions in payload
+        var actingUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(actingUserId))
+        {
+            return Unauthorized(ApiResponse.Fail("User is not authenticated.", statusCode: StatusCodes.Status401Unauthorized));
+        }
+
+        // Decrypt incoming permissions in payload. The service rejects "*", unknown ids,
+        // and any permission the caller does not hold themselves.
         var decryptedPermissions = request.GetDecryptedPermissions();
-        await _permissionService.UpdateRolePermissionsAsync(request.RoleName, decryptedPermissions);
+        await _permissionService.UpdateRolePermissionsAsync(actingUserId, request.RoleName, decryptedPermissions);
         return Ok(ApiResponse.Ok($"Permissions for role '{request.RoleName}' successfully updated and saved."));
     }
 

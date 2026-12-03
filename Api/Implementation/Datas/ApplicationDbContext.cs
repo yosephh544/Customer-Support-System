@@ -34,6 +34,7 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
     public DbSet<Feedback> Feedbacks => Set<Feedback>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+    public DbSet<TicketNumberCounter> TicketNumberCounters => Set<TicketNumberCounter>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
     public DbSet<Campaign> Campaigns => Set<Campaign>();
@@ -69,8 +70,7 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
             entity.Ignore(u => u.ConcurrencyStamp);
             entity.Ignore(u => u.PhoneNumberConfirmed);
             entity.Ignore(u => u.TwoFactorEnabled);
-            entity.Ignore(u => u.LockoutEnd);
-            entity.Ignore(u => u.LockoutEnabled);
+            // LockoutEnd and LockoutEnabled stay mapped so failed sign-in lockouts are saved.
         });
 
         builder.Entity<IdentityUserClaim<string>>(entity =>
@@ -261,6 +261,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
 
             entity.HasIndex(si => si.AssignedUserId);
             entity.HasIndex(si => si.Status);
+            entity.HasIndex(si => si.RescheduledFromItemId);
+            entity.Property(si => si.RescheduleCount).HasDefaultValue(0);
         });
 
         // 9. Feedbacks
@@ -288,6 +290,15 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
             entity.Property(n => n.Type).IsRequired().HasMaxLength(50);
             entity.HasIndex(n => new { n.UserId, n.IsRead });
             entity.HasIndex(n => n.CreatedAt);
+        });
+
+        // Ticket numbers are handed out from one counter row per month, so two tickets
+        // created at the same moment can never receive the same number.
+        builder.Entity<TicketNumberCounter>(entity =>
+        {
+            entity.ToTable("TicketNumberCounters");
+            entity.HasKey(counter => counter.Period);
+            entity.Property(counter => counter.Period).HasMaxLength(20);
         });
 
         // 11. SystemSettings

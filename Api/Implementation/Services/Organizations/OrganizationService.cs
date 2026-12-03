@@ -449,16 +449,10 @@ public class OrganizationService : IOrganizationService
             throw new BadRequestException("This project is not linked to the organization.");
         }
 
-        var currentContracts = await _dbContext.OrganizationContracts
-            .Where(contract =>
-                contract.OrganizationId == organizationId &&
-                contract.ProjectId == projectId &&
-                contract.Status == OrganizationContractStatus.Current)
-            .ToListAsync();
-        foreach (var existingContract in currentContracts)
-        {
-            existingContract.Status = OrganizationContractStatus.Renewed;
-        }
+        // M6: a renewal that starts in the future must not cut the coverage the customer has today.
+        // It is stored as Scheduled, and the lifecycle worker swaps it in on its start date.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var startsLater = dto.ContractStartDate > today;
 
         var newContract = OrganizationContractRules.Create(
             organizationId,
@@ -466,6 +460,38 @@ public class OrganizationService : IOrganizationService
             dto.ContractStartDate,
             dto.ContractEndDate,
             document);
+
+        if (startsLater)
+        {
+            // Only one pending renewal per project: a newer one replaces the older pending one.
+            var pending = await _dbContext.OrganizationContracts
+                .Where(contract =>
+                    contract.OrganizationId == organizationId &&
+                    contract.ProjectId == projectId &&
+                    contract.Status == OrganizationContractStatus.Scheduled)
+                .ToListAsync();
+            foreach (var pendingContract in pending)
+            {
+                pendingContract.Status = OrganizationContractStatus.Renewed;
+            }
+
+            newContract.Status = OrganizationContractStatus.Scheduled;
+        }
+        else
+        {
+            var currentContracts = await _dbContext.OrganizationContracts
+                .Where(contract =>
+                    contract.OrganizationId == organizationId &&
+                    contract.ProjectId == projectId &&
+                    (contract.Status == OrganizationContractStatus.Current ||
+                     contract.Status == OrganizationContractStatus.Scheduled))
+                .ToListAsync();
+            foreach (var existingContract in currentContracts)
+            {
+                existingContract.Status = OrganizationContractStatus.Renewed;
+            }
+        }
+
         _dbContext.OrganizationContracts.Add(newContract);
 
         organization.UpdatedAt = DateTime.UtcNow;
@@ -610,6 +636,26 @@ public class OrganizationService : IOrganizationService
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var now = DateTime.UtcNow;
 
+        // M6: renewals whose start date has arrived become Current and retire the contract they replace.
+        var startingContracts = await _dbContext.OrganizationContracts
+            .Where(contract => contract.Status == OrganizationContractStatus.Scheduled && contract.StartDate <= today)
+            .ToListAsync();
+        foreach (var starting in startingContracts)
+        {
+            var replaced = await _dbContext.OrganizationContracts
+                .Where(contract =>
+                    contract.OrganizationId == starting.OrganizationId &&
+                    contract.ProjectId == starting.ProjectId &&
+                    contract.Status == OrganizationContractStatus.Current &&
+                    contract.Id != starting.Id)
+                .ToListAsync();
+            foreach (var old in replaced)
+            {
+                old.Status = OrganizationContractStatus.Renewed;
+            }
+            starting.Status = OrganizationContractStatus.Current;
+        }
+
         var expiredContracts = await _dbContext.OrganizationContracts
             .Include(contract => contract.Organization)
             .Include(contract => contract.Project)
@@ -655,7 +701,7 @@ public class OrganizationService : IOrganizationService
                 "ContractRenewalDue");
         }
 
-        if (expiredContracts.Count > 0 || contractsNeedingNotice.Count > 0)
+        if (startingContracts.Count > 0 || expiredContracts.Count > 0 || contractsNeedingNotice.Count > 0)
         {
             await _dbContext.SaveChangesAsync();
             _logger.LogInformation(

@@ -3,6 +3,7 @@ using Implementation.Datas;
 using Implementation.DTO.Common;
 using Implementation.DTO.Schedules;
 using Implementation.Exceptions;
+using Implementation.Helpers;
 using Implementation.Interfaces.Configuration;
 using Implementation.Interfaces.Notifications;
 using Implementation.Interfaces.Schedules;
@@ -88,6 +89,7 @@ public class ScheduleService : IScheduleService
                 PendingItems = ws.ScheduleItems.Count(i => i.Status == ScheduleItemStatus.Pending),
                 CompletedItems = ws.ScheduleItems.Count(i => i.Status == ScheduleItemStatus.Completed),
                 SkippedItems = ws.ScheduleItems.Count(i => i.Status == ScheduleItemStatus.Skipped),
+                MissedItems = ws.ScheduleItems.Count(i => i.Status == ScheduleItemStatus.Missed),
                 CreatedAt = ws.CreatedAt,
                 UpdatedAt = ws.UpdatedAt
             })
@@ -129,7 +131,7 @@ public class ScheduleService : IScheduleService
 
     public async Task<WeeklyScheduleDetailsDto> GetCurrentWeekScheduleAsync()
     {
-        var today = DateTime.UtcNow.Date;
+        var today = (await LocalNowAsync()).Date;
         var (weekStart, _, weekNum, year) = ComputeWeekRange(today);
 
         var ws = await _dbContext.WeeklySchedules
@@ -216,7 +218,7 @@ public class ScheduleService : IScheduleService
         }
         else
         {
-            (startDate, endDate, weekNumber, year) = ComputeWeekRange(DateTime.UtcNow);
+            (startDate, endDate, weekNumber, year) = ComputeWeekRange(await LocalNowAsync());
         }
 
         // Check for duplicate schedule covering the exact same date range
@@ -474,8 +476,12 @@ public class ScheduleService : IScheduleService
 
         try
         {
-            var now = DateTime.UtcNow;
+            // Slots are local wall-clock times, so "now" must be local too.
+            var configuration = await _configurationService.GetConfigurationAsync();
+            var timeZone = BusinessClock.Resolve(configuration.ScheduleTimeZone);
+            var now = BusinessClock.Now(timeZone);
             var today = now.Date;
+            var zoneLabel = configuration.ScheduleTimeZone;
 
             var activeSchedules = await _dbContext.WeeklySchedules
                 .Include(ws => ws.ScheduleItems)
@@ -500,13 +506,21 @@ public class ScheduleService : IScheduleService
                 }
             }
 
+            // A touchpoint that already has a replacement is never rescheduled twice.
+            var alreadyReplaced = (await _dbContext.ScheduleItems
+                    .AsNoTracking()
+                    .Where(i => i.RescheduledFromItemId != null)
+                    .Select(i => i.RescheduledFromItemId!.Value)
+                    .ToListAsync())
+                .ToHashSet();
+
             var overdue = activeSchedules
                 .SelectMany(schedule => schedule.ScheduleItems
-                    .Where(i => i.ScheduledDate.HasValue &&
-                                (i.Status == ScheduleItemStatus.Pending || i.Status == ScheduleItemStatus.Skipped))
-                    .Where(i => i.Status == ScheduleItemStatus.Skipped
-                        ? i.ScheduledDate!.Value <= now
-                        : i.ScheduledDate!.Value.Date < today)
+                    .Where(i => i.ScheduledDate.HasValue && !alreadyReplaced.Contains(i.Id))
+                    .Where(i =>
+                        (i.Status == ScheduleItemStatus.Pending && i.ScheduledDate!.Value.Date < today) ||
+                        (i.Status == ScheduleItemStatus.Skipped && i.ScheduledDate!.Value <= now) ||
+                        i.Status == ScheduleItemStatus.Missed)
                     .Select(i => new { Schedule = schedule, Item = i }))
                 .OrderBy(x => x.Item.ScheduledDate)
                 .ToList();
@@ -518,6 +532,7 @@ public class ScheduleService : IScheduleService
 
             var rescheduledByAgent = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var affectedSchedules = new HashSet<Guid>();
+            var changed = false;
 
             foreach (var entry in overdue)
             {
@@ -535,14 +550,40 @@ public class ScheduleService : IScheduleService
                     .OrderBy(s => s.Id == sourceSchedule.Id ? 0 : 1)
                     .ThenBy(s => s.WeekStartDate);
 
+                // A pending touchpoint whose day has passed is recorded as Missed, so the miss stays
+                // visible in reports. Skipped ones keep their status; both get a new touchpoint.
+                var wasPending = item.Status == ScheduleItemStatus.Pending;
+                if (wasPending)
+                {
+                    item.Status = ScheduleItemStatus.Missed;
+                    item.UpdatedAt = DateTime.UtcNow;
+                    item.Notes = AppendNote(item.Notes, $"[Missed {item.ScheduledDate:yyyy-MM-dd HH:mm} ({zoneLabel})]");
+                    result.MissedCount++;
+                    changed = true;
+                }
+
                 if (TryFindRescheduleSlot(item, candidates, earliestDate, now, usedContactDay, usedAgentSlot,
                         out var targetSchedule, out var slot))
                 {
-                    item.WeeklyScheduleId = targetSchedule.Id;
-                    item.ScheduledDate = slot;
-                    item.Status = ScheduleItemStatus.Pending;
-                    item.CompletedAt = null;
-                    item.UpdatedAt = now;
+                    var replacement = new ScheduleItem
+                    {
+                        Id = Guid.NewGuid(),
+                        WeeklyScheduleId = targetSchedule.Id,
+                        AssignedUserId = item.AssignedUserId,
+                        ContactPersonId = item.ContactPersonId,
+                        ScheduledDate = slot,
+                        Status = ScheduleItemStatus.Pending,
+                        RescheduledFromItemId = item.Id,
+                        RescheduleCount = item.RescheduleCount + 1,
+                        Notes = $"Rescheduled from {item.Status.ToString().ToLowerInvariant()} touchpoint on {item.ScheduledDate:yyyy-MM-dd HH:mm} ({zoneLabel}).",
+                        CreatedAt = DateTime.UtcNow
+                    };
+                    _dbContext.ScheduleItems.Add(replacement);
+                    alreadyReplaced.Add(item.Id);
+
+                    item.Notes = AppendNote(item.Notes, $"[Rescheduled to {slot:yyyy-MM-dd HH:mm} ({zoneLabel})]");
+                    item.UpdatedAt = DateTime.UtcNow;
+                    changed = true;
 
                     usedContactDay.Add((item.AssignedUserId, item.ContactPersonId, slot.Date));
                     usedAgentSlot.Add((item.AssignedUserId, slot));
@@ -554,11 +595,12 @@ public class ScheduleService : IScheduleService
                 }
                 else
                 {
+                    // No free slot yet: a Missed touchpoint is retried on later runs, e.g. once next week's schedule exists.
                     result.UnplacedCount++;
                 }
             }
 
-            if (result.RescheduledCount == 0)
+            if (!changed)
             {
                 return result;
             }
@@ -567,8 +609,8 @@ public class ScheduleService : IScheduleService
 
             result.SchedulesAffected = affectedSchedules.Count;
             _logger.LogInformation(
-                "Rescheduled {Count} missed touchpoint(s) across {Schedules} schedule(s); {Unplaced} could not be placed.",
-                result.RescheduledCount, result.SchedulesAffected, result.UnplacedCount);
+                "Marked {Missed} touchpoint(s) missed; rescheduled {Count} across {Schedules} schedule(s); {Unplaced} could not be placed yet.",
+                result.MissedCount, result.RescheduledCount, result.SchedulesAffected, result.UnplacedCount);
 
             foreach (var pair in rescheduledByAgent)
             {
@@ -845,6 +887,11 @@ public class ScheduleService : IScheduleService
             }
         }
 
+        if (dto.Status == ScheduleItemStatus.Missed && item.Status != ScheduleItemStatus.Missed)
+        {
+            throw new BadRequestException("Touchpoints are marked Missed automatically when their day passes.");
+        }
+
         var previousAssignedUserId = item.AssignedUserId;
         item.AssignedUserId = dto.AssignedUserId;
         item.ContactPersonId = dto.ContactPersonId;
@@ -889,12 +936,28 @@ public class ScheduleService : IScheduleService
         return await GetScheduleItemByIdAsync(itemId);
     }
 
-    public async Task<ScheduleItemDto> UpdateScheduleItemStatusAsync(Guid itemId, string currentUserId, UpdateScheduleItemStatusDto dto)
+    public async Task<ScheduleItemDto> UpdateScheduleItemStatusAsync(Guid itemId, string currentUserId, UpdateScheduleItemStatusDto dto, bool canManageAny)
     {
         var item = await _dbContext.ScheduleItems.FirstOrDefaultAsync(si => si.Id == itemId);
         if (item == null)
         {
             throw new NotFoundException("ScheduleItem", itemId);
+        }
+
+        // H5: agents update only their own touchpoints; team leads (Schedules.Assign) can update any.
+        if (!canManageAny && !string.Equals(item.AssignedUserId, currentUserId, StringComparison.Ordinal))
+        {
+            throw new ForbiddenException("You can only update touchpoints assigned to you.");
+        }
+
+        if (dto.Status == ScheduleItemStatus.Missed && item.Status != ScheduleItemStatus.Missed)
+        {
+            throw new BadRequestException("Touchpoints are marked Missed automatically when their day passes.");
+        }
+
+        if (item.Status == ScheduleItemStatus.Missed && dto.Status != ScheduleItemStatus.Missed && !canManageAny)
+        {
+            throw new BadRequestException("This touchpoint was missed. Update its rescheduled touchpoint instead.");
         }
 
         item.Status = dto.Status;
@@ -1021,7 +1084,7 @@ public class ScheduleService : IScheduleService
             return;
         }
 
-        var skippedDate = skippedItem.ScheduledDate ?? DateTime.UtcNow;
+        var skippedDate = skippedItem.ScheduledDate ?? await LocalNowAsync();
         var fallbackDate = skippedDate.Date.AddDays(1).AddHours(skippedDate.Hour);
 
         var schedule = await _dbContext.WeeklySchedules
@@ -1065,6 +1128,19 @@ public class ScheduleService : IScheduleService
         {
             _logger.LogWarning(ex, "Failed to send fallback notification for ScheduleItem {ItemId}", fallbackItem.Id);
         }
+    }
+
+    /// <summary>The current local time in the configured schedule time zone (slots are stored as local times).</summary>
+    private async Task<DateTime> LocalNowAsync()
+    {
+        var configuration = await _configurationService.GetConfigurationAsync();
+        return BusinessClock.Now(BusinessClock.Resolve(configuration.ScheduleTimeZone));
+    }
+
+    private static string AppendNote(string? notes, string line)
+    {
+        var combined = string.IsNullOrWhiteSpace(notes) ? line : $"{notes}\n{line}";
+        return combined.Length > 500 ? combined[^500..] : combined;
     }
 
     private static (DateTime start, DateTime end, int weekNum, int year) ComputeWeekRange(DateTime date)
@@ -1115,6 +1191,7 @@ public class ScheduleService : IScheduleService
             PendingItems = ws.ScheduleItems.Count(i => i.Status == ScheduleItemStatus.Pending),
             CompletedItems = ws.ScheduleItems.Count(i => i.Status == ScheduleItemStatus.Completed),
             SkippedItems = ws.ScheduleItems.Count(i => i.Status == ScheduleItemStatus.Skipped),
+            MissedItems = ws.ScheduleItems.Count(i => i.Status == ScheduleItemStatus.Missed),
             CreatedAt = ws.CreatedAt,
             UpdatedAt = ws.UpdatedAt,
             Items = ws.ScheduleItems.Select(MapItemToDto).ToList()
@@ -1146,6 +1223,8 @@ public class ScheduleService : IScheduleService
             ScheduledDate = si.ScheduledDate,
             Status = si.Status,
             CompletedAt = si.CompletedAt,
+            RescheduledFromItemId = si.RescheduledFromItemId,
+            RescheduleCount = si.RescheduleCount,
             Notes = (si.Notes != null && !si.Notes.StartsWith("Auto-generated")) ? si.Notes : null,
             CreatedAt = si.CreatedAt,
             UpdatedAt = si.UpdatedAt

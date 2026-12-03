@@ -16,6 +16,9 @@ public class SystemConfigurationDto
 
     public bool NotifyAdminsOnContractEvents { get; set; } = false;
 
+    /// <summary>Time zone that touchpoint slots are planned in, e.g. Africa/Addis_Ababa.</summary>
+    public string ScheduleTimeZone { get; set; } = "Africa/Addis_Ababa";
+
     public DateTime? UpdatedAt { get; set; }
 
     public string? UpdatedBy { get; set; }
@@ -40,4 +43,8 @@ public class UpdateSystemConfigurationDto
     public bool RenewalRemindersEnabled { get; set; } = true;
 
     public bool NotifyAdminsOnContractEvents { get; set; } = false;
+
+    /// <summary>Optional. Left out, the current time zone is kept.</summary>
+    [MaxLength(100)]
+    public string? ScheduleTimeZone { get; set; }
 }

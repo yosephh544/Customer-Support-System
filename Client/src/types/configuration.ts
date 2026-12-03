@@ -5,6 +5,8 @@ export interface SystemConfiguration {
   contractRenewalNoticeDays: number;
   renewalRemindersEnabled: boolean;
   notifyAdminsOnContractEvents: boolean;
+  /** Time zone touchpoint slots are planned in, e.g. Africa/Addis_Ababa. */
+  scheduleTimeZone?: string;
   updatedAt?: string;
   updatedBy?: string;
   updatedByName?: string;
@@ -17,4 +19,5 @@ export interface UpdateSystemConfigurationRequest {
   contractRenewalNoticeDays: number;
   renewalRemindersEnabled: boolean;
   notifyAdminsOnContractEvents: boolean;
+  scheduleTimeZone?: string;
 }

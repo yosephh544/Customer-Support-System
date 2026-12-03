@@ -1,6 +1,7 @@
 using Implementation.Datas;
 using Implementation.DTO.Configuration;
 using Implementation.Exceptions;
+using Implementation.Helpers;
 using Implementation.Interfaces.Configuration;
 using Infrustructure.Models;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,7 @@ public class ConfigurationService : IConfigurationService
     public const string ContractRenewalNoticeDaysKey = "Contracts.RenewalNoticeDays";
     public const string RenewalRemindersEnabledKey = "Contracts.RenewalRemindersEnabled";
     public const string NotifyAdminsOnContractEventsKey = "Contracts.NotifyAdmins";
+    public const string ScheduleTimeZoneKey = "Schedules.TimeZone";
 
     private const int DefaultTouchpointTarget = 1;
     private const int MinTouchpointTarget = 1;
@@ -46,7 +48,8 @@ public class ConfigurationService : IConfigurationService
                         s.Key == TouchpointStartHourKey ||
                         s.Key == ContractRenewalNoticeDaysKey ||
                         s.Key == RenewalRemindersEnabledKey ||
-                        s.Key == NotifyAdminsOnContractEventsKey)
+                        s.Key == NotifyAdminsOnContractEventsKey ||
+                        s.Key == ScheduleTimeZoneKey)
             .ToListAsync();
 
         var max = ParseSetting(settings, MaxDailyTouchpointTargetKey, MaxTouchpointTarget);
@@ -71,6 +74,11 @@ public class ConfigurationService : IConfigurationService
             settings,
             NotifyAdminsOnContractEventsKey,
             DefaultNotifyAdminsOnContractEvents);
+
+        var timeZoneSetting = settings.FirstOrDefault(s => s.Key == ScheduleTimeZoneKey)?.Value;
+        var scheduleTimeZone = BusinessClock.TryResolve(timeZoneSetting, out _)
+            ? timeZoneSetting!.Trim()
+            : BusinessClock.DefaultTimeZoneId;
 
         // The default can never exceed the maximum allowed by policy.
         if (defaultTarget > max)
@@ -99,6 +107,7 @@ public class ConfigurationService : IConfigurationService
             ContractRenewalNoticeDays = contractRenewalNoticeDays,
             RenewalRemindersEnabled = renewalRemindersEnabled,
             NotifyAdminsOnContractEvents = notifyAdmins,
+            ScheduleTimeZone = scheduleTimeZone,
             UpdatedAt = latest != null ? DateTime.SpecifyKind(latest.UpdatedAt, DateTimeKind.Utc) : null,
             UpdatedBy = latest?.UpdatedBy,
             UpdatedByName = updatedByName
@@ -112,13 +121,19 @@ public class ConfigurationService : IConfigurationService
             throw new BadRequestException("The default daily touchpoint target cannot be greater than the maximum daily touchpoint target.");
         }
 
+        if (dto.ScheduleTimeZone != null && !BusinessClock.TryResolve(dto.ScheduleTimeZone, out _))
+        {
+            throw new BadRequestException($"'{dto.ScheduleTimeZone}' is not a known time zone. Use a name such as Africa/Addis_Ababa.");
+        }
+
         var existing = await _dbContext.SystemSettings
             .Where(s => s.Key == DefaultDailyTouchpointTargetKey ||
                         s.Key == MaxDailyTouchpointTargetKey ||
                         s.Key == TouchpointStartHourKey ||
                         s.Key == ContractRenewalNoticeDaysKey ||
                         s.Key == RenewalRemindersEnabledKey ||
-                        s.Key == NotifyAdminsOnContractEventsKey)
+                        s.Key == NotifyAdminsOnContractEventsKey ||
+                        s.Key == ScheduleTimeZoneKey)
             .ToDictionaryAsync(s => s.Key);
 
         var now = DateTime.UtcNow;
@@ -129,6 +144,10 @@ public class ConfigurationService : IConfigurationService
         Upsert(existing, ContractRenewalNoticeDaysKey, dto.ContractRenewalNoticeDays.ToString(), now, updatedByUserId);
         Upsert(existing, RenewalRemindersEnabledKey, dto.RenewalRemindersEnabled.ToString(), now, updatedByUserId);
         Upsert(existing, NotifyAdminsOnContractEventsKey, dto.NotifyAdminsOnContractEvents.ToString(), now, updatedByUserId);
+        if (dto.ScheduleTimeZone != null)
+        {
+            Upsert(existing, ScheduleTimeZoneKey, dto.ScheduleTimeZone.Trim(), now, updatedByUserId);
+        }
 
         await _dbContext.SaveChangesAsync();
 
