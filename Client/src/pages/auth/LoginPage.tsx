@@ -24,7 +24,6 @@ export const LoginPage: React.FC = () => {
   const [usernameOrEmail, setUsernameOrEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
   const [errorInfo, setErrorInfo] = useState<{ message: string; details?: string[] } | null>(null);
@@ -308,17 +307,11 @@ export const LoginPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Remember Me Checkbox & Forgot Password Link */}
+              {/* Session notice & Forgot Password Link */}
               <div className="auth-options-row">
-                <label className="auth-checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    disabled={isLoading}
-                  />
-                  <span>Remember this device</span>
-                </label>
+                <span className="auth-session-notice">
+                  Session ends after 15 minutes of inactivity
+                </span>
                 <a
                   href="#forgot"
                   className="auth-forgot-link"

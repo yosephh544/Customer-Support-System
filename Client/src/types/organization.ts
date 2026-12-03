@@ -1,3 +1,9 @@
+export enum OrganizationContractStatus {
+  Current = 'Current',
+  Renewed = 'Renewed',
+  Expired = 'Expired',
+}
+
 export interface Organization {
   id: string;
   name: string;
@@ -14,7 +20,7 @@ export interface Organization {
   contractStartDate?: string;
   contractEndDate?: string;
   contractFileName?: string;
-  contractStatus?: string;
+  contractStatus?: OrganizationContractStatus;
   contractCount: number;
   createdAt: string;
   updatedAt?: string;
@@ -29,7 +35,7 @@ export interface ProjectContract {
   startDate?: string;
   endDate?: string;
   documentFileName?: string;
-  status?: string;
+  status?: OrganizationContractStatus;
 }
 
 export interface ServiceCatalogItem {
@@ -54,8 +60,8 @@ export function isMaintenanceProject(status: any): boolean {
 }
 
 export function isCompletedProject(status: any): boolean {
-  if (status === 4 || status === '4' || status === 3 || status === '3') return true;
-  if (typeof status === 'string' && (status.toLowerCase() === 'completed' || status.toLowerCase() === 'onhold')) return true;
+  if (status === 4 || status === '4') return true;
+  if (typeof status === 'string' && status.toLowerCase() === 'completed') return true;
   return false;
 }
 

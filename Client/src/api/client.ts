@@ -149,7 +149,7 @@ export async function request<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = localStorage.getItem('auth_token');
+  const token = sessionStorage.getItem('auth_token');
   const isFormData = options.body instanceof FormData;
 
   const headers: Record<string, string> = {
@@ -186,11 +186,8 @@ export async function request<T>(
 
   const isLogin = endpoint.includes('/auth/login');
 
-  // Trigger logout event ONLY for expired token on protected endpoints, never on login attempts
   if (response.status === 401 && !isLogin) {
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('auth_user');
-    window.dispatchEvent(new Event('auth_unauthorized'));
+    clearSessionAndNotify();
   }
 
   const rawJson = await response.json().catch(() => null);
@@ -211,6 +208,14 @@ export async function request<T>(
   }
 
   return camelizeKeys(rawJson !== null ? rawJson : {}) as T;
+}
+
+function clearSessionAndNotify(): void {
+  sessionStorage.removeItem('auth_token');
+  localStorage.removeItem('auth_token');
+  localStorage.removeItem('auth_user');
+  localStorage.removeItem('auth_permissions');
+  window.dispatchEvent(new Event('auth_unauthorized'));
 }
 
 export const api = {
@@ -261,10 +266,14 @@ export const api = {
 };
 
 export async function downloadFile(endpoint: string): Promise<Blob> {
-  const token = localStorage.getItem('auth_token');
+  const token = sessionStorage.getItem('auth_token');
   const response = await fetch(resolveApiUrl(endpoint), {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
+
+  if (response.status === 401) {
+    clearSessionAndNotify();
+  }
 
   if (!response.ok) {
     const raw = await response.json().catch(() => null);

@@ -1,7 +1,9 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { authApi } from '../api/authApi';
 import { UserRole, toUserRole } from '../types';
 import type { AuthResponse, UserProfile } from '../types';
+
+const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000;
 
 export interface AuthContextType {
   user: UserProfile | null;
@@ -19,70 +21,86 @@ export interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<UserProfile | null>(() => {
-    const saved = localStorage.getItem('auth_user');
-    if (!saved) return null;
-    try {
-      const parsed = JSON.parse(saved);
-      if (parsed && parsed.role !== undefined) {
-        parsed.role = toUserRole(parsed.role);
-      }
-      return parsed;
-    } catch {
-      return null;
-    }
-  });
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem('auth_token'));
-  const [permissions, setPermissions] = useState<string[]>(() => {
-    const saved = localStorage.getItem('auth_permissions');
-    return saved ? JSON.parse(saved) : [];
-  });
-  // Instant bootstrap: If session is already in localStorage, render immediately without blocking the screen
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    const storedToken = localStorage.getItem('auth_token');
-    const storedUser = localStorage.getItem('auth_user');
-    return Boolean(storedToken && !storedUser);
-  });
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [permissions, setPermissions] = useState<string[]>([]);
+  const isLoading = false;
 
   const role: UserRole | null =
     user?.role !== undefined && user?.role !== null ? toUserRole(user.role) : null;
 
+  const logout = useCallback(() => {
+    setToken(null);
+    setUser(null);
+    setPermissions([]);
+    sessionStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_user');
+    localStorage.removeItem('auth_permissions');
+    localStorage.removeItem('active_tab');
+  }, []);
+
   useEffect(() => {
-    const initAuth = async () => {
-      const storedToken = localStorage.getItem('auth_token');
-      if (storedToken) {
-        try {
-          const profile = await authApi.getCurrentUser();
-          const normalizedUser: UserProfile = {
-            ...profile,
-            role: toUserRole(profile.role),
-          };
-          setUser(normalizedUser);
-          localStorage.setItem('auth_user', JSON.stringify(normalizedUser));
-          if (profile.effectivePermissions) {
-            setPermissions(profile.effectivePermissions);
-            localStorage.setItem('auth_permissions', JSON.stringify(profile.effectivePermissions));
-          }
-        } catch {
-          // Token expired or invalid
-          logout();
-        }
-      }
-      setIsLoading(false);
-    };
-
-    initAuth();
-
+    sessionStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_user');
+    localStorage.removeItem('auth_permissions');
     const handleUnauthorized = () => {
       logout();
     };
     window.addEventListener('auth_unauthorized', handleUnauthorized);
     return () => window.removeEventListener('auth_unauthorized', handleUnauthorized);
-  }, []);
+  }, [logout]);
+
+  useEffect(() => {
+    if (!token || !user) return;
+
+    let lastActivityAt = Date.now();
+    let timeoutId: number;
+
+    const checkInactivity = () => {
+      const remaining = INACTIVITY_TIMEOUT_MS - (Date.now() - lastActivityAt);
+      if (remaining <= 0) {
+        logout();
+        return;
+      }
+      timeoutId = window.setTimeout(checkInactivity, remaining);
+    };
+
+    const recordActivity = (event?: Event) => {
+      const now = Date.now();
+      if (now - lastActivityAt >= INACTIVITY_TIMEOUT_MS) {
+        logout();
+        return;
+      }
+      if (event?.type === 'mousemove' && now - lastActivityAt < 1000) return;
+
+      lastActivityAt = now;
+      window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(checkInactivity, INACTIVITY_TIMEOUT_MS);
+    };
+
+    const activityEvents = ['pointerdown', 'keydown', 'scroll', 'wheel', 'touchstart', 'mousemove'] as const;
+    activityEvents.forEach((eventName) =>
+      document.addEventListener(eventName, recordActivity, { passive: true, capture: true })
+    );
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') recordActivity();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    timeoutId = window.setTimeout(checkInactivity, INACTIVITY_TIMEOUT_MS);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      activityEvents.forEach((eventName) =>
+        document.removeEventListener(eventName, recordActivity, true)
+      );
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [token, user, logout]);
 
   const login = async (usernameOrEmail: string, password: string) => {
-    // Note: Do NOT set the global session isLoading here.
-    // Global isLoading is for initial app bootstrap; toggling it unmounts LoginPage and erases error state.
+    // Keep login loading local to LoginPage so failed attempts preserve its error state.
     const authData: AuthResponse = await authApi.login({ usernameOrEmail, password });
     const jwtToken = authData.tokenData?.token || authData.token;
     if (!jwtToken) {
@@ -90,7 +108,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     setToken(jwtToken);
-    localStorage.setItem('auth_token', jwtToken);
+    sessionStorage.setItem('auth_token', jwtToken);
 
     const userId = authData.user?.id || authData.userId || 'me';
     const userFullName = authData.user?.fullName || authData.fullName || usernameOrEmail;
@@ -124,18 +142,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     setUser(userProfile);
     setPermissions(userProfile.effectivePermissions || []);
-    localStorage.setItem('auth_user', JSON.stringify(userProfile));
-    localStorage.setItem('auth_permissions', JSON.stringify(userProfile.effectivePermissions || []));
-  };
-
-  const logout = () => {
-    setToken(null);
-    setUser(null);
-    setPermissions([]);
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('auth_user');
-    localStorage.removeItem('auth_permissions');
-    localStorage.removeItem('active_tab');
   };
 
   const hasPermission = (permission: string): boolean => {
@@ -160,7 +166,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...updated,
         role: updated.role !== undefined && updated.role !== null ? toUserRole(updated.role) : prev.role,
       };
-      localStorage.setItem('auth_user', JSON.stringify(nextUser));
       return nextUser;
     });
   };

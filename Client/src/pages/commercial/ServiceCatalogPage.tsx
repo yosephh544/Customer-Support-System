@@ -102,8 +102,7 @@ export const ServiceCatalogPage: React.FC = () => {
             <span className="orgs-eyebrow">Marketing Operations</span>
             <h2 className="main-page-title orgs-hero-title">Service Catalog</h2>
             <p className="orgs-hero-subtitle">
-              Curate the projects and service offerings that can be attached to customer contracts.
-              This catalog is referenced by sales conversions and customer onboarding.
+              Offerings that can be attached to customer contracts.
             </p>
             <div className="orgs-hero-meta">
               <span className="orgs-meta-chip">
@@ -137,11 +136,6 @@ export const ServiceCatalogPage: React.FC = () => {
               </span>
               {editingItem && <Badge variant="warning" size="sm">Editing</Badge>}
             </div>
-            <p className="catalog-pane-desc">
-              {editingItem
-                ? 'Adjust the offering, then save it back to the catalog.'
-                : 'Add a project or service that sales and support can reference.'}
-            </p>
           </div>
 
           {formError && (
@@ -188,10 +182,9 @@ export const ServiceCatalogPage: React.FC = () => {
         <div className="catalog-pane catalog-library-pane">
           <div className="catalog-pane-head">
             <div className="catalog-pane-title-row">
-              <span className="catalog-pane-title">Catalog library</span>
+              <span className="catalog-pane-title">Catalog</span>
               <span className="catalog-count-pill">{items.length}</span>
             </div>
-            <p className="catalog-pane-desc">Offerings available for contract selection.</p>
           </div>
 
           <div className="catalog-list">
@@ -204,7 +197,7 @@ export const ServiceCatalogPage: React.FC = () => {
                 <span className="catalog-empty-mark">
                   <LayersIcon size={18} />
                 </span>
-                <p>No offerings yet. Add your first project or service.</p>
+                <p>No offerings yet.</p>
               </div>
             ) : (
               items.map((item) => (

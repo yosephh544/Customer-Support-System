@@ -51,10 +51,6 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
         {
             entity.ToTable("Users");
             entity.Property(u => u.FullName).HasMaxLength(150);
-            entity.Property(u => u.Role)
-                  .HasConversion<string>()
-                  .HasMaxLength(50)
-                  .IsRequired();
             entity.HasIndex(u => u.Role);
             entity.HasIndex(u => u.Email);
             entity.HasIndex(u => u.OrganizationId);
@@ -123,7 +119,6 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
             entity.HasKey(contract => contract.Id);
             entity.Property(contract => contract.DocumentFileName).IsRequired().HasMaxLength(255);
             entity.Property(contract => contract.DocumentContentType).IsRequired().HasMaxLength(100);
-            entity.Property(contract => contract.Status).HasConversion<string>().HasMaxLength(30);
             entity.HasOne(contract => contract.Organization)
                 .WithMany(organization => organization.Contracts)
                 .HasForeignKey(contract => contract.OrganizationId)

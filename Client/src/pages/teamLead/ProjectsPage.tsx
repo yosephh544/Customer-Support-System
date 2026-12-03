@@ -643,7 +643,6 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         title="Create Project"
-        description="Register a reusable project. Link it to one or more organizations when you register them."
         maxWidth="md"
       >
         {formError && (
@@ -746,11 +745,6 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
         isOpen={isManageModulesModalOpen}
         onClose={() => setIsManageModulesModalOpen(false)}
         title={readOnly ? `Project Modules: ${selectedProjectForModules?.name || 'Project'}` : `Manage Modules: ${selectedProjectForModules?.name || 'Project'}`}
-        description={
-          readOnly
-            ? 'View registered solution modules and feature scope for this project.'
-            : 'Add, edit, or remove functional modules specifically for this project.'
-        }
         maxWidth="lg"
       >
         {modulesModalError && (
