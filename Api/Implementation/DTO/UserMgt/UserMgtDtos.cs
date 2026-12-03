@@ -135,6 +135,7 @@ public class UpdateUserRolesDto
 public class UserFilterRequest : PaginationRequest
 {
     public string? Role { get; set; }
+    public List<string>? Roles { get; set; }
     public bool? IsActive { get; set; }
 }
 

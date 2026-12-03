@@ -830,6 +830,9 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
                           }}
                         />
                       </div>
+                      <p className="text-muted text-xs mb-2">
+                        Module contacts override project contacts; project contacts are used as fallback.
+                      </p>
                       <div className="flex items-center justify-between mt-2 pt-2 border-t">
                         <label className="flex items-center gap-2 text-xs font-medium text-dark cursor-pointer">
                           <input
@@ -978,6 +981,9 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ readOnly = false }) 
                 }}
               />
             </div>
+            <p className="text-muted text-xs mb-2">
+              Module contacts override project contacts; project contacts are used as fallback.
+            </p>
             <div className="modal-actions-right mt-3">
               <Button
                 type="button"

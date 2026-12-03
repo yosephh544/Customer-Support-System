@@ -59,8 +59,11 @@ export function isValidPhone(phone: string): boolean {
  */
 export function sanitizePhoneInput(value: string): string {
   if (!value) return '';
-  const hasLeadingPlus = value.trim().startsWith('+');
-  const digits = value.replace(/\D/g, '');
+  const trimmedStart = value.trimStart();
+  const hasLeadingPlus = trimmedStart.startsWith('+');
+  // Digits plus the allowed separators; every other character is rejected as typed.
+  const body = (hasLeadingPlus ? trimmedStart.slice(1) : value).replace(/[^0-9\s\-()]/g, '');
+  const digits = body.replace(/\D/g, '');
 
   if (digits.startsWith('09')) {
     return digits.slice(0, 10);
@@ -69,7 +72,7 @@ export function sanitizePhoneInput(value: string): string {
     const limited = digits.slice(0, 12);
     return hasLeadingPlus ? `+${limited}` : limited;
   }
-  return value;
+  return hasLeadingPlus ? `+${body}` : body;
 }
 
 /**

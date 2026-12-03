@@ -183,6 +183,11 @@ export function getNavGroups(role: UserRole | null | undefined): NavGroup[] {
           groupName: 'Team Management',
           items: [
             {
+              id: 'team-directory',
+              label: 'Support Team',
+              icon: (<UsersIcon size={17} />),
+            },
+            {
               id: 'projects',
               label: 'Projects & Modules',
               icon: (<ProjectIcon size={17} />),

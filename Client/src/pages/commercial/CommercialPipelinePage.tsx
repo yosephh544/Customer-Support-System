@@ -18,6 +18,7 @@ import type {
   LeadStage,
   UserProfile,
 } from '../../types';
+import { sanitizePhoneInput, validatePhone } from '../../utils/validation';
 import { UserRole } from '../../types';
 
 export const CommercialPipelinePage: React.FC = () => {
@@ -183,6 +184,12 @@ export const CommercialPipelinePage: React.FC = () => {
     e.preventDefault();
     if (!publicName.trim() || !publicOrg.trim() || !publicEmail.trim() || !publicPhone.trim()) {
       setError('Please fill in all required fields.');
+      return;
+    }
+
+    const phoneValidationErr = validatePhone(publicPhone, true);
+    if (phoneValidationErr) {
+      setError(phoneValidationErr);
       return;
     }
     setIsSubmittingPublic(true);
@@ -738,7 +745,8 @@ export const CommercialPipelinePage: React.FC = () => {
                     className="form-input w-full"
                     placeholder="e.g. +251 92 345 6789"
                     value={publicPhone}
-                    onChange={(e) => setPublicPhone(e.target.value)}
+                    onChange={(e) => setPublicPhone(sanitizePhoneInput(e.target.value))}
+                    maxLength={30}
                     required
                   />
                 </div>

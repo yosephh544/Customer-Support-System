@@ -68,6 +68,19 @@ public class UserService : IUserService
             }
         }
 
+        // Multi-role scope filter (used to restrict module heads to their own module)
+        if (filter.Roles is { Count: > 0 })
+        {
+            var scopedRoles = filter.Roles
+                .Select(roleName => Enum.TryParse<UserRole>(roleName, true, out var parsed) ? parsed : (UserRole?)null)
+                .Where(parsed => parsed.HasValue)
+                .Select(parsed => parsed!.Value)
+                .Distinct()
+                .ToList();
+
+            query = query.Where(u => scopedRoles.Contains(u.Role));
+        }
+
         // Sorting
         query = filter.SortBy?.ToLower() switch
         {

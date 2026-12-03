@@ -5,6 +5,7 @@ import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { Alert } from '../common/Alert';
 import type { Campaign, LeadSource, UserProfile } from '../../types';
+import { sanitizePhoneInput, validatePhone } from '../../utils/validation';
 
 interface CreateLeadModalProps {
   isOpen: boolean;
@@ -57,6 +58,12 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
     e.preventDefault();
     if (!fullName.trim() || !organizationName.trim() || !email.trim() || !phoneNumber.trim()) {
       setError('Please fill in all required fields (Name, Organization, Email, Phone).');
+      return;
+    }
+
+    const phoneValidationErr = validatePhone(phoneNumber, true);
+    if (phoneValidationErr) {
+      setError(phoneValidationErr);
       return;
     }
 
@@ -155,8 +162,9 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
               className="form-input w-full"
               placeholder="e.g. +251 91 123 4567"
               value={phoneNumber}
-              onChange={(e) => setPhoneNumber(e.target.value)}
+              onChange={(e) => setPhoneNumber(sanitizePhoneInput(e.target.value))}
               style={{ width: '100%', fontSize: '0.85rem' }}
+              maxLength={30}
               required
             />
           </div>

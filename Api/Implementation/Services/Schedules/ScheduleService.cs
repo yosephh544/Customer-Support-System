@@ -372,10 +372,19 @@ public class ScheduleService : IScheduleService
                 contactsQuery = contactsQuery.Where(cp => cp.ProjectId == assignment.ProjectId);
             }
 
-            var contacts = await contactsQuery
-                .OrderByDescending(cp => cp.IsPrimary)
-                .ThenBy(cp => cp.FullName)
-                .ToListAsync();
+            var contacts = await contactsQuery.ToListAsync();
+
+            contacts = assignment.ProjectModuleId.HasValue
+                // Module contacts override project contacts; project contacts remain as fallback.
+                ? contacts
+                    .OrderBy(cp => cp.ProjectModuleId == assignment.ProjectModuleId ? 0 : 1)
+                    .ThenByDescending(cp => cp.IsPrimary)
+                    .ThenBy(cp => cp.FullName)
+                    .ToList()
+                : contacts
+                    .OrderByDescending(cp => cp.IsPrimary)
+                    .ThenBy(cp => cp.FullName)
+                    .ToList();
 
             if (contacts.Count == 0)
             {
@@ -914,6 +923,11 @@ public class ScheduleService : IScheduleService
 
         _logger.LogInformation("Updated status of ScheduleItem {ItemId} to {Status} by user {UserId}", itemId, dto.Status, currentUserId);
 
+        if (dto.Status == ScheduleItemStatus.Skipped)
+        {
+            await EnsureProjectFallbackItemAsync(item);
+        }
+
         // Notifications:
         try
         {
@@ -977,6 +991,82 @@ public class ScheduleService : IScheduleService
     #endregion
 
     #region Helper Methods
+
+    private async Task EnsureProjectFallbackItemAsync(ScheduleItem skippedItem)
+    {
+        var moduleContact = await _dbContext.ContactPersons
+            .AsNoTracking()
+            .FirstOrDefaultAsync(cp => cp.Id == skippedItem.ContactPersonId);
+
+        // Only module-level contacts fall back to the project contact.
+        if (moduleContact?.ProjectModuleId == null || moduleContact.ProjectId == null)
+        {
+            return;
+        }
+
+        var fallbackContact = await _dbContext.ContactPersons
+            .AsNoTracking()
+            .Where(cp => cp.IsActive
+                && cp.OrganizationId == moduleContact.OrganizationId
+                && cp.ProjectId == moduleContact.ProjectId
+                && cp.ProjectModuleId == null
+                && cp.IsPrimary)
+            .OrderBy(cp => cp.FullName)
+            .FirstOrDefaultAsync(cp => !_dbContext.ScheduleItems.Any(si =>
+                si.WeeklyScheduleId == skippedItem.WeeklyScheduleId &&
+                si.AssignedUserId == skippedItem.AssignedUserId &&
+                si.ContactPersonId == cp.Id));
+
+        if (fallbackContact == null)
+        {
+            return;
+        }
+
+        var skippedDate = skippedItem.ScheduledDate ?? DateTime.UtcNow;
+        var fallbackDate = skippedDate.Date.AddDays(1).AddHours(skippedDate.Hour);
+
+        var schedule = await _dbContext.WeeklySchedules
+            .AsNoTracking()
+            .FirstOrDefaultAsync(ws => ws.Id == skippedItem.WeeklyScheduleId);
+        if (schedule != null && fallbackDate.Date > schedule.WeekEndDate.Date)
+        {
+            // Keep the fallback anchored to the cycle; the overdue job relocates it if needed.
+            fallbackDate = schedule.WeekEndDate.Date.AddHours(skippedDate.Hour);
+        }
+
+        var fallbackItem = new ScheduleItem
+        {
+            Id = Guid.NewGuid(),
+            WeeklyScheduleId = skippedItem.WeeklyScheduleId,
+            AssignedUserId = skippedItem.AssignedUserId,
+            ContactPersonId = fallbackContact.Id,
+            ScheduledDate = fallbackDate,
+            Status = ScheduleItemStatus.Pending,
+            Notes = $"Fallback contact after module contact '{moduleContact.FullName}' was skipped.",
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _dbContext.ScheduleItems.Add(fallbackItem);
+        await _dbContext.SaveChangesAsync();
+
+        _logger.LogInformation(
+            "Scheduled fallback project contact {ContactId} for ScheduleItem {ItemId} after module contact was skipped",
+            fallbackContact.Id, skippedItem.Id);
+
+        try
+        {
+            await _notificationService.CreateNotificationAsync(
+                fallbackItem.AssignedUserId,
+                "Fallback Touchpoint Scheduled",
+                $"Module contact '{moduleContact.FullName}' was skipped. A fallback touchpoint with '{fallbackContact.FullName}' is scheduled for {fallbackItem.ScheduledDate:MMM dd, yyyy}.",
+                "ScheduleAssignment",
+                fallbackItem.Id.ToString());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to send fallback notification for ScheduleItem {ItemId}", fallbackItem.Id);
+        }
+    }
 
     private static (DateTime start, DateTime end, int weekNum, int year) ComputeWeekRange(DateTime date)
     {

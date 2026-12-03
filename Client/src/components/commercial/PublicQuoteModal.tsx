@@ -5,6 +5,7 @@ import { Button } from '../common/Button';
 import { Alert } from '../common/Alert';
 import { CheckIcon } from '../icons/Icons';
 import type { PublicLeadSubmissionRequest } from '../../types';
+import { sanitizePhoneInput, validatePhone } from '../../utils/validation';
 
 interface PublicQuoteModalProps {
   isOpen: boolean;
@@ -63,6 +64,12 @@ export const PublicQuoteModal: React.FC<PublicQuoteModalProps> = ({
     e.preventDefault();
     if (!fullName.trim() || !organizationName.trim() || !email.trim() || !phoneNumber.trim()) {
       setError('Please provide all required contact details.');
+      return;
+    }
+
+    const phoneValidationErr = validatePhone(phoneNumber, true);
+    if (phoneValidationErr) {
+      setError(phoneValidationErr);
       return;
     }
 
@@ -191,7 +198,7 @@ export const PublicQuoteModal: React.FC<PublicQuoteModalProps> = ({
               <input
                 type="tel"
                 value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value)}
+                onChange={(e) => setPhoneNumber(sanitizePhoneInput(e.target.value))}
                 placeholder="+251 91 123 4567"
                 disabled={isLoading}
                 required

@@ -188,6 +188,9 @@ const MainApp: React.FC = () => {
           return <TicketDeskPage />;
         case 'commercial-pipeline':
           return <CommercialPipelinePage />;
+        case 'team-directory':
+        case 'users':
+          return <UsersPage moduleScope="support" />;
         default:
           return (
             <TeamOperationsPage
@@ -322,7 +325,7 @@ const MainApp: React.FC = () => {
     if (isMarketingRole(role)) {
       switch (activeTab) {
         case 'team-directory':
-          return role === UserRole.MarketingHead ? <UsersPage readOnly /> : <CommercialPipelinePage />;
+          return role === UserRole.MarketingHead ? <UsersPage moduleScope="marketing" /> : <CommercialPipelinePage />;
         case 'service-catalog':
           return role === UserRole.MarketingHead ? <ServiceCatalogPage /> : <CommercialPipelinePage />;
         case 'commercial-pipeline':

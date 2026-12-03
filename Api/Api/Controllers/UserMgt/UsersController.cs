@@ -5,6 +5,7 @@ using Implementation.DTO.Common;
 using Implementation.DTO.UserMgt;
 using Implementation.Interfaces.Authorization;
 using Implementation.Interfaces.UserMgt;
+using Infrustructure.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,6 +16,20 @@ namespace Api.Controllers.UserMgt;
 [Authorize]
 public class UsersController : ControllerBase
 {
+    private static readonly HashSet<UserRole> SupportModuleRoles = new()
+    {
+        UserRole.SupportHead,
+        UserRole.SupportAgent
+    };
+
+    private static readonly HashSet<UserRole> MarketingModuleRoles = new()
+    {
+        UserRole.MarketingHead,
+        UserRole.Sales,
+        UserRole.SocialMedia,
+        UserRole.CustomerRelations
+    };
+
     private readonly IUserService _userService;
     private readonly IPermissionService _permissionService;
 
@@ -24,11 +39,45 @@ public class UsersController : ControllerBase
         _permissionService = permissionService;
     }
 
+    // Module heads may only manage users whose role belongs to their own module; admins are unrestricted.
+    private (string Label, HashSet<UserRole> Roles)? GetManagedModule()
+    {
+        if (User.IsInRole(nameof(UserRole.SupportHead)))
+        {
+            return ("support team", SupportModuleRoles);
+        }
+        if (User.IsInRole(nameof(UserRole.MarketingHead)))
+        {
+            return ("marketing team", MarketingModuleRoles);
+        }
+        return null;
+    }
+
+    private ObjectResult ModuleScopeViolation(string moduleLabel)
+    {
+        return StatusCode(
+            StatusCodes.Status403Forbidden,
+            ApiResponse.Fail(
+                $"You can only manage users in the {moduleLabel}.",
+                statusCode: StatusCodes.Status403Forbidden));
+    }
+
+    private static bool IsRoleInScope(string roleName, HashSet<UserRole> allowedRoles)
+    {
+        return Enum.TryParse<UserRole>(roleName, true, out var parsedRole) && allowedRoles.Contains(parsedRole);
+    }
+
     [HttpGet]
     [HasPermission("Users.View")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<UserSummaryDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUsers([FromQuery] UserFilterRequest filter)
     {
+        var module = GetManagedModule();
+        if (module.HasValue)
+        {
+            filter.Roles = module.Value.Roles.Select(role => role.ToString()).ToList();
+        }
+
         var result = await _userService.GetUsersAsync(filter);
         return Ok(ApiResponse<PagedResult<UserSummaryDto>>.SuccessResult(result));
     }
@@ -38,10 +87,11 @@ public class UsersController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetUserById(string id)
     {
+        var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var targetId = id;
         if (id.Equals("me", StringComparison.OrdinalIgnoreCase))
         {
-            targetId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            targetId = currentUserId;
             if (string.IsNullOrEmpty(targetId))
             {
                 return Unauthorized(ApiResponse.Fail("User is not authenticated.", statusCode: StatusCodes.Status401Unauthorized));
@@ -49,6 +99,15 @@ public class UsersController : ControllerBase
         }
 
         var result = await _userService.GetUserByIdAsync(targetId);
+
+        var module = GetManagedModule();
+        if (module.HasValue &&
+            targetId != currentUserId &&
+            !IsRoleInScope(result.Role, module.Value.Roles))
+        {
+            return ModuleScopeViolation(module.Value.Label);
+        }
+
         return Ok(ApiResponse<UserDetailsDto>.SuccessResult(result));
     }
 
@@ -58,6 +117,19 @@ public class UsersController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateUser([FromBody] CreateUserDto request)
     {
+        var requestedRole = request.Role;
+        if (request.Roles is { Count: > 0 } &&
+            Enum.TryParse<UserRole>(request.Roles[0], true, out var parsedRole))
+        {
+            requestedRole = parsedRole;
+        }
+
+        var module = GetManagedModule();
+        if (module.HasValue && !module.Value.Roles.Contains(requestedRole))
+        {
+            return ModuleScopeViolation(module.Value.Label);
+        }
+
         var result = await _userService.CreateUserAsync(request);
         return CreatedAtAction(nameof(GetUserById), new { id = result.Id }, ApiResponse<UserDetailsDto>.SuccessResult(result, "User created successfully.", StatusCodes.Status201Created));
     }
@@ -107,6 +179,20 @@ public class UsersController : ControllerBase
             return BadRequest(ApiResponse.Fail("Administrators can only update their own password. You cannot modify another user's password after account creation.", statusCode: StatusCodes.Status400BadRequest));
         }
 
+        var module = GetManagedModule();
+        if (module.HasValue)
+        {
+            var existing = await _userService.GetUserByIdAsync(targetId);
+            if (!IsRoleInScope(existing.Role, module.Value.Roles))
+            {
+                return ModuleScopeViolation(module.Value.Label);
+            }
+            if (request.Role.HasValue && !module.Value.Roles.Contains(request.Role.Value))
+            {
+                return ModuleScopeViolation(module.Value.Label);
+            }
+        }
+
         var result = await _userService.UpdateUserAsync(targetId, request);
         return Ok(ApiResponse<UserDetailsDto>.SuccessResult(result, "User profile updated successfully."));
     }
@@ -139,6 +225,16 @@ public class UsersController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> ToggleStatus(string id, [FromQuery] bool isActive)
     {
+        var module = GetManagedModule();
+        if (module.HasValue)
+        {
+            var existing = await _userService.GetUserByIdAsync(id);
+            if (!IsRoleInScope(existing.Role, module.Value.Roles))
+            {
+                return ModuleScopeViolation(module.Value.Label);
+            }
+        }
+
         await _userService.ToggleUserStatusAsync(id, isActive);
         var statusText = isActive ? "activated" : "deactivated";
         return Ok(ApiResponse.Ok($"User {statusText} successfully."));
@@ -150,6 +246,23 @@ public class UsersController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UpdateRoles(string id, [FromBody] UpdateUserRolesDto request)
     {
+        var module = GetManagedModule();
+        if (module.HasValue)
+        {
+            var existing = await _userService.GetUserByIdAsync(id);
+            if (!IsRoleInScope(existing.Role, module.Value.Roles))
+            {
+                return ModuleScopeViolation(module.Value.Label);
+            }
+
+            var requestedRoleName = request.Roles?.FirstOrDefault() ?? request.Role?.ToString();
+            if (!string.IsNullOrWhiteSpace(requestedRoleName) &&
+                !IsRoleInScope(requestedRoleName, module.Value.Roles))
+            {
+                return ModuleScopeViolation(module.Value.Label);
+            }
+        }
+
         var result = await _userService.UpdateUserRolesAsync(id, request);
         return Ok(ApiResponse<UserDetailsDto>.SuccessResult(result, "User roles updated successfully."));
     }
@@ -188,6 +301,16 @@ public class UsersController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteUser(string id)
     {
+        var module = GetManagedModule();
+        if (module.HasValue)
+        {
+            var existing = await _userService.GetUserByIdAsync(id);
+            if (!IsRoleInScope(existing.Role, module.Value.Roles))
+            {
+                return ModuleScopeViolation(module.Value.Label);
+            }
+        }
+
         await _userService.DeleteUserAsync(id);
         return Ok(ApiResponse.Ok("User deactivated successfully."));
     }

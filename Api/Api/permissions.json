@@ -192,6 +192,10 @@
     ],
     "MarketingHead": [
       "Users.View",
+      "Users.Create",
+      "Users.Edit",
+      "Users.Delete",
+      "Users.ManageRoles",
       "Organizations.View",
       "ServiceCatalog.View",
       "ServiceCatalog.Manage",
@@ -223,6 +227,10 @@
     ],
     "SupportHead": [
       "Users.View",
+      "Users.Create",
+      "Users.Edit",
+      "Users.Delete",
+      "Users.ManageRoles",
       "Organizations.View",
       "Projects.View",
       "Modules.View",

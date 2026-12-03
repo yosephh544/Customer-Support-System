@@ -38,10 +38,14 @@ import { validateEmail, validatePhone, sanitizePhoneInput } from '../../utils/va
 
 export interface UsersPageProps {
   readOnly?: boolean;
+  /** When set, the page is scoped to a single module (used by module heads). */
+  moduleScope?: UserModule;
 }
 
-export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
+export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false, moduleScope }) => {
   const { user: currentUser } = useAuth();
+  const defaultModule: UserModule = moduleScope ?? 'support';
+  const defaultRole: UserRole = moduleScope ? USER_MODULE_ROLES[moduleScope][0] : UserRole.SupportAgent;
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -69,8 +73,8 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
   const [phone, setPhone] = useState('');
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
-  const [module, setModule] = useState<UserModule>('support');
-  const [role, setRole] = useState<UserRole>(UserRole.SupportAgent);
+  const [module, setModule] = useState<UserModule>(defaultModule);
+  const [role, setRole] = useState<UserRole>(defaultRole);
   const [organizationId, setOrganizationId] = useState('');
   const [formError, setFormError] = useState<{ message: string; details?: string[] } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -84,8 +88,8 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
   const [editPhone, setEditPhone] = useState('');
   const [editPhoneError, setEditPhoneError] = useState<string | null>(null);
   const [editEmailError, setEditEmailError] = useState<string | null>(null);
-  const [editModule, setEditModule] = useState<UserModule>('support');
-  const [editRole, setEditRole] = useState<UserRole>(UserRole.SupportAgent);
+  const [editModule, setEditModule] = useState<UserModule>(defaultModule);
+  const [editRole, setEditRole] = useState<UserRole>(defaultRole);
   const [editOrganizationId, setEditOrganizationId] = useState('');
   const [editPassword, setEditPassword] = useState('');
   const [showEditPassword, setShowEditPassword] = useState(false);
@@ -129,7 +133,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
   }, [page, pageSize, searchTerm, filterRole]);
 
   useEffect(() => {
-    if (readOnly) return;
+    if (readOnly || moduleScope) return;
 
     const loadOrganizations = async () => {
       try {
@@ -153,7 +157,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
     };
 
     loadOrganizations();
-  }, [readOnly]);
+  }, [readOnly, moduleScope]);
 
   const handleOpenCreateModal = () => {
     setFormError(null);
@@ -243,8 +247,8 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
       setEmailError(null);
       setPassword('P@ssw0rd');
       setShowAddPassword(false);
-      setModule('support');
-      setRole(UserRole.SupportAgent);
+      setModule(defaultModule);
+      setRole(defaultRole);
       setOrganizationId('');
       loadUsers();
     } catch (err: any) {
@@ -267,7 +271,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
     setEditPhoneError(null);
     setEditEmailError(null);
     const existingRole = toUserRole(u.role);
-    setEditModule(userModuleForRole(existingRole));
+    setEditModule(moduleScope ?? userModuleForRole(existingRole));
     setEditRole(existingRole);
     setEditOrganizationId(u.organizationId || '');
     setEditPassword('');
@@ -597,7 +601,13 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
       <div className="page-header-row mb-4 flex-wrap gap-2">
         <div>
           <h2 className="main-page-title">
-            {readOnly ? 'System User & Team Directory' : 'User Account Directory'}
+            {readOnly
+              ? 'System User & Team Directory'
+              : moduleScope === 'support'
+                ? 'Support Team Directory'
+                : moduleScope === 'marketing'
+                  ? 'Marketing Team Directory'
+                  : 'User Account Directory'}
           </h2>
         </div>
 
@@ -646,10 +656,15 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
             onChange={(e) => setFilterRole(e.target.value)}
             options={[
               { value: '', label: 'All Roles' },
-              ...USER_ROLE_OPTIONS.map((opt) => ({
-                value: opt.value.toString(),
-                label: opt.label,
-              })),
+              ...(moduleScope
+                ? USER_MODULE_ROLES[moduleScope].map((moduleRole) => ({
+                    value: moduleRole.toString(),
+                    label: UserRoleLabels[moduleRole],
+                  }))
+                : USER_ROLE_OPTIONS.map((opt) => ({
+                    value: opt.value.toString(),
+                    label: opt.label,
+                  }))),
             ]}
           />
         }
@@ -766,24 +781,26 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
                 </button>
               }
             />
-            <Select
-              label="Module"
-              value={module}
-              onChange={(e) => {
-                const nextModule = e.target.value as UserModule;
-                setModule(nextModule);
-                setRole(USER_MODULE_ROLES[nextModule][0]);
-                setOrganizationId('');
-              }}
-              options={USER_MODULE_OPTIONS}
-            />
+            {!moduleScope && (
+              <Select
+                label="Module"
+                value={module}
+                onChange={(e) => {
+                  const nextModule = e.target.value as UserModule;
+                  setModule(nextModule);
+                  setRole(USER_MODULE_ROLES[nextModule][0]);
+                  setOrganizationId('');
+                }}
+                options={USER_MODULE_OPTIONS}
+              />
+            )}
             <Select
               label="System Role"
               value={role}
               onChange={(e) => {
                 setRole(Number(e.target.value) as UserRole);
               }}
-              options={USER_MODULE_ROLES[module].map((moduleRole) => ({
+              options={USER_MODULE_ROLES[moduleScope ?? module].map((moduleRole) => ({
                 value: moduleRole,
                 label: UserRoleLabels[moduleRole],
               }))}
@@ -907,25 +924,27 @@ export const UsersPage: React.FC<UsersPageProps> = ({ readOnly = false }) => {
                 helperText="Must be a valid email format and unique across all users"
               />
             </div>
-            <div className="user-form-full">
-              <Select
-                label="Module"
-                value={editModule}
-                onChange={(e) => {
-                  const nextModule = e.target.value as UserModule;
-                  setEditModule(nextModule);
-                  setEditRole(USER_MODULE_ROLES[nextModule][0]);
-                  setEditOrganizationId('');
-                }}
-                options={USER_MODULE_OPTIONS}
-              />
-            </div>
+            {!moduleScope && (
+              <div className="user-form-full">
+                <Select
+                  label="Module"
+                  value={editModule}
+                  onChange={(e) => {
+                    const nextModule = e.target.value as UserModule;
+                    setEditModule(nextModule);
+                    setEditRole(USER_MODULE_ROLES[nextModule][0]);
+                    setEditOrganizationId('');
+                  }}
+                  options={USER_MODULE_OPTIONS}
+                />
+              </div>
+            )}
             <div className="user-form-full">
               <Select
                 label="System Role"
                 value={editRole}
                 onChange={(e) => setEditRole(Number(e.target.value) as UserRole)}
-                options={USER_MODULE_ROLES[editModule].map((moduleRole) => ({
+                options={USER_MODULE_ROLES[moduleScope ?? editModule].map((moduleRole) => ({
                   value: moduleRole,
                   label: UserRoleLabels[moduleRole],
                 }))}
