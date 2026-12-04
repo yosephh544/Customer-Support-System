@@ -27,18 +27,14 @@ export const CommercialPipelinePage: React.FC = () => {
   // Heads and oversight roles own pipeline creation and rep assignment.
   const canManagePipeline = role === UserRole.MarketingHead || role === UserRole.Admin || role === UserRole.Director;
   const canAssignLeads = canManagePipeline;
-  // Sales and Customer Relations work only the leads assigned to them.
-  const worksAssignedLeads = role === UserRole.Sales || role === UserRole.CustomerRelations;
+  // Sales works only the leads assigned to them. Customer Relations looks after customers after the sale.
+  const worksAssignedLeads = role === UserRole.Sales;
+  // Sales registers its own opportunities: new organizations, or new projects for existing customers.
+  const canLogOpportunity = canManagePipeline || role === UserRole.Sales;
   // Lead stage edits and conversion: pipeline managers and assigned-lead reps only.
   const canWorkLeads = canManagePipeline || worksAssignedLeads;
-  // Campaign execution updates are open to the whole marketing team.
-  const canUpdateCampaigns =
-    role === UserRole.MarketingHead ||
-    role === UserRole.Sales ||
-    role === UserRole.SocialMedia ||
-    role === UserRole.CustomerRelations ||
-    role === UserRole.Admin ||
-    role === UserRole.Director;
+  // Campaign budgets, dates and status are the marketing head's decisions (the API enforces the same).
+  const canUpdateCampaigns = canManagePipeline;
   const [activeTab, setActiveTab] = useState<'pipeline' | 'campaigns' | 'gateway'>('pipeline');
 
   // Leads state
@@ -135,12 +131,9 @@ export const CommercialPipelinePage: React.FC = () => {
   const loadSalesReps = async () => {
     if (!canAssignLeads) return;
     try {
-      // Leads can be handed to Sales representatives or Customer Relations officers.
-      const [salesRes, relationsRes] = await Promise.all([
-        usersApi.getUsers({ pageSize: 100, role: 'Sales' }),
-        usersApi.getUsers({ pageSize: 100, role: 'CustomerRelations' }),
-      ]);
-      const reps = [...(salesRes.items || []), ...(relationsRes.items || [])];
+      // Leads go to Sales representatives only; Customer Relations takes over after the sale.
+      const salesRes = await usersApi.getUsers({ pageSize: 100, role: 'Sales' });
+      const reps = salesRes.items || [];
       setSalesReps(reps.filter((rep) => rep.isActive));
     } catch {
       // Non-critical
@@ -162,6 +155,8 @@ export const CommercialPipelinePage: React.FC = () => {
         interestedModules: lead.interestedModules,
         notes: lead.notes,
         assignedSalesUserId: lead.assignedSalesUserId,
+        existingOrganizationId: lead.existingOrganizationId,
+        projectId: lead.projectId,
       });
       setToastMessage(`Opportunity stage advanced to ${newStage}.`);
       setTimeout(() => setToastMessage(null), 3000);
@@ -187,6 +182,8 @@ export const CommercialPipelinePage: React.FC = () => {
         interestedModules: lead.interestedModules,
         notes: lead.notes,
         assignedSalesUserId: userId || undefined,
+        existingOrganizationId: lead.existingOrganizationId,
+        projectId: lead.projectId,
       });
       setToastMessage(userId ? 'Opportunity reassigned to the selected sales representative.' : 'Opportunity unassigned.');
       setTimeout(() => setToastMessage(null), 3000);
@@ -280,7 +277,7 @@ export const CommercialPipelinePage: React.FC = () => {
           )}
         </div>
         <div style={{ display: 'flex', gap: '10px' }}>
-          {activeTab === 'pipeline' && canManagePipeline && (
+          {activeTab === 'pipeline' && canLogOpportunity && (
             <Button variant="primary" size="md" onClick={() => setIsCreateLeadOpen(true)}>
               + Log Opportunity
             </Button>
@@ -469,10 +466,10 @@ export const CommercialPipelinePage: React.FC = () => {
                 <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-secondary)' }}>No commercial opportunities found</div>
                 <p style={{ fontSize: '0.85rem', margin: '4px 0 16px 0' }}>
                   {worksAssignedLeads
-                    ? 'No leads are currently assigned to you. Your marketing head assigns opportunities.'
+                    ? 'No leads are assigned to you yet. Log a new organization or a new project for an existing customer.'
                     : 'Log a new deal or adjust your filter query.'}
                 </p>
-                {canManagePipeline && (
+                {canLogOpportunity && (
                   <Button variant="primary" size="sm" onClick={() => setIsCreateLeadOpen(true)}>
                     + Log Opportunity
                   </Button>
@@ -522,6 +519,14 @@ export const CommercialPipelinePage: React.FC = () => {
 
                         <td style={{ padding: '12px 16px' }}>
                           {getStageBadge(l.stage)}
+                          {l.isExistingCustomer && !l.convertedOrganizationId && (
+                            <div style={{ fontSize: '0.72rem', color: 'var(--primary)', fontWeight: 600, marginTop: '4px' }}>
+                              New project for an existing customer
+                            </div>
+                          )}
+                          {l.projectName && (
+                            <div className="text-xs text-muted" style={{ marginTop: '2px' }}>Project: {l.projectName}</div>
+                          )}
                           {l.convertedOrganizationId && (
                             <div style={{ fontSize: '0.72rem', color: 'var(--status-green)', fontWeight: 600, marginTop: '4px' }}>
                               Active customer account

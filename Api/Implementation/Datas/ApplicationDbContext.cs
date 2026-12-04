@@ -35,6 +35,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
     public DbSet<TicketNumberCounter> TicketNumberCounters => Set<TicketNumberCounter>();
+    public DbSet<ClientAccount> ClientAccounts => Set<ClientAccount>();
+    public DbSet<ClientFollowUp> ClientFollowUps => Set<ClientFollowUp>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
     public DbSet<Campaign> Campaigns => Set<Campaign>();
@@ -292,6 +294,25 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
             entity.HasIndex(n => n.CreatedAt);
         });
 
+        // Customer Relations owns each organization-project pair after the sale.
+        builder.Entity<ClientAccount>(entity =>
+        {
+            entity.HasKey(account => account.Id);
+            entity.HasIndex(account => new { account.OrganizationId, account.ProjectId }).IsUnique();
+            entity.HasIndex(account => account.RelationshipManagerUserId);
+            entity.HasIndex(account => account.PromotionStatus);
+            entity.HasOne(account => account.Organization).WithMany().HasForeignKey(account => account.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(account => account.Project).WithMany().HasForeignKey(account => account.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(account => account.RelationshipManager).WithMany().HasForeignKey(account => account.RelationshipManagerUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<ClientFollowUp>(entity =>
+        {
+            entity.HasKey(followUp => followUp.Id);
+            entity.HasOne(followUp => followUp.ClientAccount).WithMany(account => account.FollowUps).HasForeignKey(followUp => followUp.ClientAccountId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(followUp => followUp.RecordedByUser).WithMany().HasForeignKey(followUp => followUp.RecordedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         // Ticket numbers are handed out from one counter row per month, so two tickets
         // created at the same moment can never receive the same number.
         builder.Entity<TicketNumberCounter>(entity =>
@@ -415,6 +436,16 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>
             entity.HasOne(l => l.AssignedSalesUser)
                   .WithMany()
                   .HasForeignKey(l => l.AssignedSalesUserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(l => l.ExistingOrganization)
+                  .WithMany()
+                  .HasForeignKey(l => l.ExistingOrganizationId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(l => l.Project)
+                  .WithMany()
+                  .HasForeignKey(l => l.ProjectId)
                   .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(l => l.Stage);

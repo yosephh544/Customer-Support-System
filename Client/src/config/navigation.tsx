@@ -37,6 +37,7 @@ export interface NavContext {
 }
 
 export function getDefaultTab(role: UserRole | null | undefined): string {
+  if (role === UserRole.CustomerRelations) return 'client-accounts';
   if (isMarketingRole(role)) return 'commercial-pipeline';
   switch (role) {
     case UserRole.Admin:
@@ -55,6 +56,21 @@ export function getDefaultTab(role: UserRole | null | undefined): string {
 }
 
 export function getNavGroups(role: UserRole | null | undefined): NavGroup[] {
+  if (role === UserRole.CustomerRelations) {
+    return [
+      {
+        groupName: 'Customer Relations',
+        items: [
+          {
+            id: 'client-accounts',
+            label: 'My Customers',
+            icon: (<BuildingIcon size={17} />),
+          },
+        ],
+      },
+    ];
+  }
+
   if (isMarketingRole(role)) {
     return [
       {
@@ -65,6 +81,24 @@ export function getNavGroups(role: UserRole | null | undefined): NavGroup[] {
             label: 'Commercial & Leads',
             icon: (<TrendingUpIcon size={17} />),
           },
+          ...(role === UserRole.MarketingHead
+            ? [
+                {
+                  id: 'client-accounts',
+                  label: 'Customer Relations',
+                  icon: (<BuildingIcon size={17} />),
+                },
+              ]
+            : []),
+          ...(role === UserRole.MarketingHead || role === UserRole.SocialMedia
+            ? [
+                {
+                  id: 'showcases',
+                  label: 'Showcases',
+                  icon: (<StarIcon size={17} />),
+                },
+              ]
+            : []),
           ...(role === UserRole.MarketingHead
             ? [
                 {
@@ -144,6 +178,8 @@ export function getNavGroups(role: UserRole | null | undefined): NavGroup[] {
               icon: (<TrendingUpIcon size={17} />),
               children: [
                 { id: 'commercial-pipeline', label: 'Commercial & Leads' },
+                { id: 'client-accounts', label: 'Customer Relations' },
+                { id: 'showcases', label: 'Showcases' },
                 { id: 'ticket-desk', label: 'Ticket Desk & SLA' },
               ],
             },
@@ -252,6 +288,11 @@ export function getNavGroups(role: UserRole | null | undefined): NavGroup[] {
               id: 'commercial-pipeline',
               label: 'Commercial & Leads',
               icon: (<TrendingUpIcon size={17} />),
+              children: [
+                { id: 'commercial-pipeline', label: 'Commercial & Leads' },
+                { id: 'client-accounts', label: 'Customer Relations' },
+                { id: 'showcases', label: 'Showcases' },
+              ],
             },
           ],
         },

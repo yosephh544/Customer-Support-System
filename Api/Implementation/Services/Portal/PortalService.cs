@@ -262,31 +262,49 @@ public class PortalService : IPortalService
         serviceRequest.ReviewNotes = request.ReviewNotes?.Trim();
         serviceRequest.UpdatedAt = DateTime.UtcNow;
 
-        // Bridge to Commercial Pipeline: Auto-generate commercial opportunity for the sales desk!
-        if (request.GenerateCommercialOpportunity && serviceRequest.GeneratedLeadId == null)
+        // A request about a project the customer already uses is Customer Relations' job, not a new sale:
+        // put the account at the top of its relationship manager's follow-up list.
+        string? notifyManagerId = null;
+        Guid? accountId = null;
+        if (request.GenerateCommercialOpportunity)
         {
-            var lead = new Lead
+            var account = await _context.ClientAccounts.FirstOrDefaultAsync(a =>
+                a.OrganizationId == serviceRequest.OrganizationId && a.ProjectId == serviceRequest.ProjectId);
+            if (account == null)
             {
-                FullName = serviceRequest.SubmittedByUser.FullName,
-                OrganizationName = serviceRequest.Organization.Name,
-                Email = serviceRequest.SubmittedByUser.Email ?? serviceRequest.Organization.Email ?? "client@org.com",
-                PhoneNumber = serviceRequest.SubmittedByUser.PhoneNumber ?? serviceRequest.Organization.Phone ?? "+251911000000",
-                Region = serviceRequest.Organization.Address ?? "Addis Ababa",
-                Source = LeadSource.InboundInquiry,
-                Stage = LeadStage.New,
-                EstimatedValueETB = request.EstimatedOpportunityValueETB,
-                InterestedModules = $"[Client Portal Request] {serviceRequest.RequestType}: {serviceRequest.Title}",
-                Notes = serviceRequest.Description,
-                CreatedAt = DateTime.UtcNow
-            };
+                account = new ClientAccount
+                {
+                    OrganizationId = serviceRequest.OrganizationId,
+                    ProjectId = serviceRequest.ProjectId,
+                    CreatedAt = DateTime.UtcNow
+                };
+                _context.ClientAccounts.Add(account);
+            }
 
-            _context.Leads.Add(lead);
-            await _context.SaveChangesAsync();
-
-            serviceRequest.GeneratedLeadId = lead.Id;
+            account.IsActive = true;
+            account.NextFollowUpDate = DateOnly.FromDateTime(DateTime.UtcNow);
+            account.UpdatedAt = DateTime.UtcNow;
+            notifyManagerId = account.RelationshipManagerUserId;
+            accountId = account.Id;
         }
 
         await _context.SaveChangesAsync();
+
+        if (accountId.HasValue)
+        {
+            var message = $"{serviceRequest.Organization.Name} asked about '{serviceRequest.Title}' ({serviceRequest.RequestType}) on {serviceRequest.Project.Name}. Please follow up.";
+            try
+            {
+                if (notifyManagerId != null)
+                    await _notificationService.CreateNotificationAsync(notifyManagerId, "Customer Request to Follow Up", message, "ClientAccountRequest", accountId.Value.ToString());
+                else
+                    await _notificationService.CreateNotificationForRoleAsync(UserRole.MarketingHead, "Customer Request Needs an Owner", message + " No relationship manager is assigned yet.", "ClientAccountRequest", accountId.Value.ToString());
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to notify about portal request {RequestId}", serviceRequest.Id);
+            }
+        }
 
         return MapToDto(serviceRequest);
     }

@@ -1,10 +1,17 @@
 import { api } from './client';
 import type {
   Campaign,
+  ClientAccount,
+  ClientAccountFilterParams,
+  ClientShowcase,
+  CreateClientFollowUpRequest,
+  ReferNewProjectRequest,
+  UpdateShowcaseRequest,
   ConvertLeadRequest,
   ConvertLeadResult,
   CreateCampaignRequest,
   CreateLeadRequest,
+  HandoverStaff,
   Lead,
   LeadFilterParams,
   LeadPipelineSummary,
@@ -47,6 +54,9 @@ export const leadsApi = {
   updateLead: (id: string, data: UpdateLeadRequest) =>
     api.put<Lead>(`/leads/${id}`, data),
 
+  getHandoverStaff: () =>
+    api.get<HandoverStaff[]>('/leads/handover-staff'),
+
   convertToClient: (id: string, data: ConvertLeadRequest) => {
     const formData = new FormData();
     formData.append('SupportWindowMonths', String(data.supportWindowMonths ?? 12));
@@ -55,8 +65,39 @@ export const leadsApi = {
     formData.append('ContractEndDate', data.contractEndDate);
     data.serviceCatalogItemIds.forEach((serviceId) => formData.append('ServiceCatalogItemIds', serviceId));
     formData.append('ContractDocument', data.contractDocument);
+    if (data.existingProjectId) formData.append('ExistingProjectId', data.existingProjectId);
+    if (data.newProjectName) formData.append('NewProjectName', data.newProjectName);
+    if (data.relationshipManagerUserId) formData.append('RelationshipManagerUserId', data.relationshipManagerUserId);
+    formData.append('CustomerAgreedToShowcase', String(!!data.customerAgreedToShowcase));
     return api.postForm<ConvertLeadResult>(`/leads/${id}/convert-to-client`, formData);
   },
+};
+
+/** Customers after the sale (Customer Relations) and their showcases (Social Media). */
+export const clientAccountsApi = {
+  getAccounts: (params?: ClientAccountFilterParams) =>
+    api.get<PagedResult<ClientAccount>>('/client-accounts', params),
+
+  getAccount: (id: string) =>
+    api.get<ClientAccount>(`/client-accounts/${id}`),
+
+  assignRelationshipManager: (id: string, relationshipManagerUserId: string | null) =>
+    api.put<ClientAccount>(`/client-accounts/${id}/relationship-manager`, { relationshipManagerUserId }),
+
+  addFollowUp: (id: string, data: CreateClientFollowUpRequest) =>
+    api.post<ClientAccount>(`/client-accounts/${id}/follow-ups`, data),
+
+  requestShowcase: (id: string) =>
+    api.post<ClientAccount>(`/client-accounts/${id}/showcase-request`, {}),
+
+  referNewProject: (id: string, data: ReferNewProjectRequest) =>
+    api.post<Lead>(`/client-accounts/${id}/referrals`, data),
+
+  getShowcases: () =>
+    api.get<ClientShowcase[]>('/client-accounts/showcases'),
+
+  updateShowcase: (id: string, data: UpdateShowcaseRequest) =>
+    api.put<ClientShowcase>(`/client-accounts/showcases/${id}`, data),
 };
 
 export const publicApi = {

@@ -130,6 +130,23 @@
         { "id": "Portal.Tickets.Create", "name": "Create Portal Tickets", "description": "Can submit support tickets via client portal" },
         { "id": "Portal.Requests.Create", "name": "Request Service Expansion", "description": "Can submit change requests and SLA expansion proposals" }
       ]
+    },
+    {
+      "name": "ClientAccounts",
+      "description": "Customers after the sale: Customer Relations follow-ups",
+      "permissions": [
+        { "id": "ClientAccounts.View", "name": "View Client Accounts", "description": "Can view customers' projects, health and follow-ups" },
+        { "id": "ClientAccounts.FollowUp", "name": "Record Follow-ups", "description": "Can record follow-ups, request showcases and refer new projects to Sales" },
+        { "id": "ClientAccounts.Assign", "name": "Assign Relationship Managers", "description": "Can assign a Customer Relations officer to a customer" }
+      ]
+    },
+    {
+      "name": "Showcases",
+      "description": "Social Media features of customers who agreed to it",
+      "permissions": [
+        { "id": "Showcases.View", "name": "View Showcases", "description": "Can view customers that agreed to be featured" },
+        { "id": "Showcases.Manage", "name": "Manage Showcases", "description": "Can mark showcases in progress, published or declined" }
+      ]
     }
   ],
   "roleDefaultPermissions": {
@@ -169,7 +186,12 @@
       "Tickets.Resolve",
       "Commercial.View",
       "Commercial.Manage",
-      "Commercial.Convert"
+      "Commercial.Convert",
+      "ClientAccounts.View",
+      "ClientAccounts.FollowUp",
+      "ClientAccounts.Assign",
+      "Showcases.View",
+      "Showcases.Manage"
     ],
     "Director": [
       "Users.View",
@@ -188,7 +210,9 @@
       "Tickets.Edit",
       "Commercial.View",
       "Commercial.Manage",
-      "Commercial.Convert"
+      "Commercial.Convert",
+      "ClientAccounts.View",
+      "Showcases.View"
     ],
     "MarketingHead": [
       "Users.View",
@@ -203,7 +227,12 @@
       "Commercial.View",
       "Commercial.Manage",
       "Commercial.Convert",
-      "Reports.View"
+      "Reports.View",
+      "ClientAccounts.View",
+      "ClientAccounts.FollowUp",
+      "ClientAccounts.Assign",
+      "Showcases.View",
+      "Showcases.Manage"
     ],
     "Sales": [
       "Organizations.View",
@@ -216,15 +245,16 @@
     "SocialMedia": [
       "ServiceCatalog.View",
       "Commercial.View",
-      "Commercial.Manage"
+      "Commercial.Manage",
+      "Showcases.View",
+      "Showcases.Manage"
     ],
     "CustomerRelations": [
       "Organizations.View",
       "ServiceCatalog.View",
       "Projects.View",
-      "Commercial.View",
-      "Commercial.Manage",
-      "Commercial.Convert"
+      "ClientAccounts.View",
+      "ClientAccounts.FollowUp"
     ],
     "SupportHead": [
       "Users.View",

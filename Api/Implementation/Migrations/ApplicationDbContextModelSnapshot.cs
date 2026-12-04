@@ -143,6 +143,114 @@ namespace Implementation.Migrations
                     b.ToTable("Campaigns");
                 });
 
+            modelBuilder.Entity("Infrustructure.Models.ClientAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Health")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastFollowUpAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly?>("NextFollowUpDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PromotionNotes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("PromotionStatus")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PromotionUpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PromotionUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("RelationshipManagerUserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid?>("SourceLeadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("PromotionStatus");
+
+                    b.HasIndex("RelationshipManagerUserId");
+
+                    b.HasIndex("OrganizationId", "ProjectId")
+                        .IsUnique();
+
+                    b.ToTable("ClientAccounts");
+                });
+
+            modelBuilder.Entity("Infrustructure.Models.ClientFollowUp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("ClientAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Health")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("NextFollowUpDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("RecordedByUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientAccountId");
+
+                    b.HasIndex("RecordedByUserId");
+
+                    b.ToTable("ClientFollowUps");
+                });
+
             modelBuilder.Entity("Infrustructure.Models.ContactPerson", b =>
                 {
                     b.Property<Guid>("Id")
@@ -277,6 +385,9 @@ namespace Implementation.Migrations
                     b.Property<decimal>("EstimatedValueETB")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<Guid?>("ExistingOrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -304,6 +415,9 @@ namespace Implementation.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Region")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -325,6 +439,10 @@ namespace Implementation.Migrations
                     b.HasIndex("CampaignId");
 
                     b.HasIndex("ConvertedOrganizationId");
+
+                    b.HasIndex("ExistingOrganizationId");
+
+                    b.HasIndex("ProjectId");
 
                     b.HasIndex("Source");
 
@@ -1130,6 +1248,51 @@ namespace Implementation.Migrations
                     b.Navigation("Organization");
                 });
 
+            modelBuilder.Entity("Infrustructure.Models.ClientAccount", b =>
+                {
+                    b.HasOne("Infrustructure.Models.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Infrustructure.Models.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Infrustructure.Models.ApplicationUser", "RelationshipManager")
+                        .WithMany()
+                        .HasForeignKey("RelationshipManagerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Organization");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("RelationshipManager");
+                });
+
+            modelBuilder.Entity("Infrustructure.Models.ClientFollowUp", b =>
+                {
+                    b.HasOne("Infrustructure.Models.ClientAccount", "ClientAccount")
+                        .WithMany("FollowUps")
+                        .HasForeignKey("ClientAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Infrustructure.Models.ApplicationUser", "RecordedByUser")
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ClientAccount");
+
+                    b.Navigation("RecordedByUser");
+                });
+
             modelBuilder.Entity("Infrustructure.Models.ContactPerson", b =>
                 {
                     b.HasOne("Infrustructure.Models.Organization", "Organization")
@@ -1183,11 +1346,25 @@ namespace Implementation.Migrations
                         .HasForeignKey("ConvertedOrganizationId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Infrustructure.Models.Organization", "ExistingOrganization")
+                        .WithMany()
+                        .HasForeignKey("ExistingOrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Infrustructure.Models.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("AssignedSalesUser");
 
                     b.Navigation("Campaign");
 
                     b.Navigation("ConvertedOrganization");
+
+                    b.Navigation("ExistingOrganization");
+
+                    b.Navigation("Project");
                 });
 
             modelBuilder.Entity("Infrustructure.Models.OrganizationContract", b =>
@@ -1441,6 +1618,11 @@ namespace Implementation.Migrations
             modelBuilder.Entity("Infrustructure.Models.Campaign", b =>
                 {
                     b.Navigation("Leads");
+                });
+
+            modelBuilder.Entity("Infrustructure.Models.ClientAccount", b =>
+                {
+                    b.Navigation("FollowUps");
                 });
 
             modelBuilder.Entity("Infrustructure.Models.ContactPerson", b =>

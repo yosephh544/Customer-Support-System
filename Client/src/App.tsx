@@ -31,6 +31,8 @@ import { ExecutiveInsightsPage } from './pages/director/ExecutiveInsightsPage';
 import { DirectorReportsPage, type DirectorReportTab } from './pages/director/DirectorReportsPage';
 import { CommercialPipelinePage } from './pages/commercial/CommercialPipelinePage';
 import { ServiceCatalogPage } from './pages/commercial/ServiceCatalogPage';
+import { ClientAccountsPage } from './pages/commercial/ClientAccountsPage';
+import { ShowcasesPage } from './pages/commercial/ShowcasesPage';
 
 // Client Portal Pages
 import { ClientPortalDashboard } from './pages/portal/ClientPortalDashboard';
@@ -116,6 +118,10 @@ const MainApp: React.FC = () => {
         return 'Reactive Support Desk & SLA';
       case 'commercial-pipeline':
         return 'Commercial Acquisition & Opportunities';
+      case 'client-accounts':
+        return role === UserRole.CustomerRelations ? 'My Customers' : 'Customer Relations & Follow-ups';
+      case 'showcases':
+        return 'Customer Showcases';
       case 'portal-dashboard':
         return 'Customer Support Portal';
       case 'portal-tickets':
@@ -128,6 +134,29 @@ const MainApp: React.FC = () => {
   };
 
   const renderContent = () => {
+    // Shared commercial views (the navigation only offers them to roles that may use them)
+    if (
+      activeTab === 'client-accounts' &&
+      (role === UserRole.Admin ||
+        role === UserRole.Director ||
+        role === UserRole.MarketingHead ||
+        role === UserRole.CustomerRelations)
+    ) {
+      return <ClientAccountsPage />;
+    }
+    if (
+      activeTab === 'showcases' &&
+      (role === UserRole.Admin ||
+        role === UserRole.Director ||
+        role === UserRole.MarketingHead ||
+        role === UserRole.SocialMedia)
+    ) {
+      return <ShowcasesPage />;
+    }
+    if (role === UserRole.CustomerRelations) {
+      return <ClientAccountsPage />;
+    }
+
     // Admin Role Views
     if (role === UserRole.Admin) {
       switch (activeTab) {

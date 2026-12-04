@@ -17,4 +17,7 @@ public interface ILeadService
         ContractDocumentData contractDocument,
         string? currentUserId);
     Task<LeadPipelineSummaryDto> GetPipelineSummaryAsync(string? assignedSalesUserId = null);
+
+    /// <summary>Active Customer Relations and support staff a won deal can be handed to (names only).</summary>
+    Task<List<HandoverStaffDto>> GetHandoverStaffAsync();
 }

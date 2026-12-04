@@ -33,6 +33,14 @@ public class LeadDto
     public Guid? ConvertedOrganizationId { get; set; }
     public DateTime? ConvertedDate { get; set; }
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>Set when this is a new project for an organization that is already a customer.</summary>
+    public Guid? ExistingOrganizationId { get; set; }
+    public bool IsExistingCustomer => ExistingOrganizationId.HasValue;
+
+    /// <summary>The catalog project the prospect wants, if it is one we already deliver.</summary>
+    public Guid? ProjectId { get; set; }
+    public string? ProjectName { get; set; }
 }
 
 public class CreateLeadDto
@@ -71,6 +79,12 @@ public class CreateLeadDto
     public string? Notes { get; set; }
 
     public string? AssignedSalesUserId { get; set; }
+
+    /// <summary>For a new project at an existing customer. Leave empty for a new organization.</summary>
+    public Guid? ExistingOrganizationId { get; set; }
+
+    /// <summary>Optional: a catalog project the prospect wants. It must not be one the organization already uses.</summary>
+    public Guid? ProjectId { get; set; }
 }
 
 public class UpdateLeadDto
@@ -114,6 +128,10 @@ public class UpdateLeadDto
     public string? LostReason { get; set; }
 
     public string? AssignedSalesUserId { get; set; }
+
+    public Guid? ExistingOrganizationId { get; set; }
+
+    public Guid? ProjectId { get; set; }
 }
 
 public class LeadFilterRequest : PaginationRequest
@@ -147,6 +165,19 @@ public class ConvertLeadDto
     public List<Guid> ServiceCatalogItemIds { get; set; } = new();
     public DateOnly ContractStartDate { get; set; }
     public DateOnly ContractEndDate { get; set; }
+
+    /// <summary>Deliver a project we already have in the catalog. Leave empty to register a new project.</summary>
+    public Guid? ExistingProjectId { get; set; }
+
+    /// <summary>Name for a new project. Defaults to "{Organization} - Enterprise Suite".</summary>
+    [MaxLength(150)]
+    public string? NewProjectName { get; set; }
+
+    /// <summary>The Customer Relations officer who follows the customer after the sale.</summary>
+    public string? RelationshipManagerUserId { get; set; }
+
+    /// <summary>The customer agreed that Social Media may feature them and the project.</summary>
+    public bool CustomerAgreedToShowcase { get; set; }
 }
 
 public class ConvertLeadResultDto
@@ -158,6 +189,8 @@ public class ConvertLeadResultDto
     public Guid ContactPersonId { get; set; }
     public string ContactPersonName { get; set; } = string.Empty;
     public int ModulesProvisionedCount { get; set; }
+    public bool IsExistingCustomer { get; set; }
+    public Guid ClientAccountId { get; set; }
     public string Message { get; set; } = string.Empty;
 }
 
@@ -190,4 +223,13 @@ public class PublicLeadSubmissionDto
     public string? Notes { get; set; }
 
     public Guid? CampaignId { get; set; }
+}
+
+/// <summary>Someone a won deal can be handed to. Only what the conversion form needs.</summary>
+public class HandoverStaffDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public UserRole Role { get; set; }
+    public string RoleName => Role.ToString();
 }

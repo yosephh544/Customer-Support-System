@@ -164,6 +164,7 @@ builder.Services.AddScoped<IEthiopianSlaCalculator, EthiopianSlaCalculator>();
 builder.Services.AddScoped<ITicketService, TicketService>();
 builder.Services.AddScoped<ICampaignService, CampaignService>();
 builder.Services.AddScoped<ILeadService, LeadService>();
+builder.Services.AddScoped<IClientAccountService, ClientAccountService>();
 builder.Services.AddScoped<IPortalService, PortalService>();
 
 // Automatic rescheduling of missed (pending/skipped) touchpoints

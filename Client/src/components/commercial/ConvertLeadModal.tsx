@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { leadsApi } from '../../api/commercialApi';
 import { organizationsApi } from '../../api/organizationsApi';
-import { usersApi } from '../../api/usersApi';
+import { projectsApi } from '../../api/projectsApi';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { Alert } from '../common/Alert';
 import { Badge } from '../common/Badge';
-import type { ConvertLeadResult, Lead, ServiceCatalogItem, UserProfile } from '../../types';
+import type { ConvertLeadResult, HandoverStaff, Lead, Project, ServiceCatalogItem } from '../../types';
 
 interface ConvertLeadModalProps {
   lead: Lead | null;
@@ -23,7 +23,14 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
 }) => {
   const [supportWindowMonths, setSupportWindowMonths] = useState(12);
   const [specialistUserId, setSpecialistUserId] = useState('');
-  const [specialists, setSpecialists] = useState<UserProfile[]>([]);
+  const [specialists, setSpecialists] = useState<HandoverStaff[]>([]);
+  const [relationsOfficers, setRelationsOfficers] = useState<HandoverStaff[]>([]);
+  const [relationshipManagerUserId, setRelationshipManagerUserId] = useState('');
+  const [customerAgreedToShowcase, setCustomerAgreedToShowcase] = useState(false);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsInUse, setProjectsInUse] = useState<string[]>([]);
+  const [existingProjectId, setExistingProjectId] = useState('');
+  const [newProjectName, setNewProjectName] = useState('');
   const [serviceCatalog, setServiceCatalog] = useState<ServiceCatalogItem[]>([]);
   const [serviceCatalogItemIds, setServiceCatalogItemIds] = useState<string[]>([]);
   const [contractStartDate, setContractStartDate] = useState('');
@@ -39,13 +46,22 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
     let isCurrent = true;
     const loadOnboardingOptions = async () => {
       try {
-        const [users, catalog] = await Promise.all([
-          usersApi.getUsers({ pageSize: 100 }),
+        const [staff, catalog, projectList, inUse] = await Promise.all([
+          leadsApi.getHandoverStaff(),
           organizationsApi.getServiceCatalog(),
+          projectsApi.getProjects({ pageSize: 100 }).catch(() => ({ items: [] as Project[] })),
+          lead?.existingOrganizationId
+            ? projectsApi.getProjectsByOrganization(lead.existingOrganizationId).catch(() => [] as Project[])
+            : Promise.resolve([] as Project[]),
         ]);
         if (!isCurrent) return;
-        setSpecialists(users.items || []);
+        setSpecialists(staff.filter((s) => s.roleName !== 'CustomerRelations'));
+        setRelationsOfficers(staff.filter((s) => s.roleName === 'CustomerRelations'));
         setServiceCatalog(catalog.filter((item) => item.isActive));
+        setProjects(projectList.items || []);
+        const usedIds = ((Array.isArray(inUse) ? inUse : (inUse as any)?.items) || []).map((p: Project) => p.id);
+        setProjectsInUse(usedIds);
+        setExistingProjectId(lead?.projectId && !usedIds.includes(lead.projectId) ? lead.projectId : '');
       } catch (err) {
         if (isCurrent) setError(getErrorMessage(err, 'Failed to load onboarding options.'));
       }
@@ -54,7 +70,7 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
     return () => {
       isCurrent = false;
     };
-  }, [isOpen]);
+  }, [isOpen, lead]);
 
   const resetAndClose = () => {
     setResult(null);
@@ -65,6 +81,10 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
     setContractStartDate('');
     setContractEndDate('');
     setContractDocument(null);
+    setRelationshipManagerUserId('');
+    setCustomerAgreedToShowcase(false);
+    setExistingProjectId('');
+    setNewProjectName('');
     onClose();
   };
 
@@ -86,6 +106,10 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
         contractStartDate,
         contractEndDate,
         contractDocument,
+        existingProjectId: existingProjectId || undefined,
+        newProjectName: existingProjectId ? undefined : newProjectName.trim() || undefined,
+        relationshipManagerUserId: relationshipManagerUserId || undefined,
+        customerAgreedToShowcase,
       });
       setResult(res);
       onLeadConverted();
@@ -103,7 +127,9 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
       isOpen={isOpen}
       onClose={resetAndClose}
       title="1-Click Lead-to-Client Onboarding"
-      description="Creates the organization, assigns its catalog services, records the signed contract, and provisions its primary contact and project."
+      description={lead.isExistingCustomer
+        ? 'Adds the new project to this existing customer, records the signed contract, and hands the customer to Customer Relations.'
+        : 'Creates the organization and its project, records the signed contract, and hands the customer to Customer Relations.'}
       size="md"
     >
       {result ? (
@@ -122,8 +148,12 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
               gap: '8px',
             }}
           >
-            <div><strong>Created Organization:</strong> {result.organizationName}</div>
-            <div><strong>Provisioned Project:</strong> {result.projectName}</div>
+            <div><strong>{result.isExistingCustomer ? 'Existing Customer' : 'New Organization'}:</strong> {result.organizationName}</div>
+            <div><strong>Project:</strong> {result.projectName}</div>
+            <div>
+              <strong>Customer Relations:</strong>{' '}
+              {relationsOfficers.find((o) => o.id === relationshipManagerUserId)?.fullName || 'Waiting for the marketing head to assign an officer'}
+            </div>
             <div><strong>Primary Contact:</strong> {result.contactPersonName}</div>
             <div><strong>Modules Deployed:</strong> {result.modulesProvisionedCount} active module(s)</div>
             <div><strong>Warranty Coverage:</strong> {supportWindowMonths} Months Active Support Window</div>
@@ -157,13 +187,50 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
               <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-dark)' }}>
                 {lead.organizationName}
               </span>
-              <Badge variant="success">Stage: {lead.stageName}</Badge>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                {lead.isExistingCustomer && <Badge variant="info">Existing customer</Badge>}
+                <Badge variant="success">Stage: {lead.stageName}</Badge>
+              </div>
             </div>
             <div><strong>Contact:</strong> {lead.fullName} ({lead.phoneNumber} · {lead.email})</div>
             <div><strong>Region:</strong> {lead.region}</div>
             <div><strong>Contract Value:</strong> {lead.estimatedValueETB.toLocaleString()} ETB</div>
             {lead.interestedModules && (
               <div><strong>Scope Modules:</strong> {lead.interestedModules}</div>
+            )}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div>
+              <label className="form-label text-xs" htmlFor="lead-project">Project *</label>
+              <select
+                id="lead-project"
+                className="form-input w-full"
+                style={{ width: '100%', fontSize: '0.85rem' }}
+                value={existingProjectId}
+                onChange={(e) => setExistingProjectId(e.target.value)}
+              >
+                <option value="">Register a new project</option>
+                {projects
+                  .filter((p) => !projectsInUse.includes(p.id))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>{p.name} (existing)</option>
+                  ))}
+              </select>
+            </div>
+            {!existingProjectId && (
+              <div>
+                <label className="form-label text-xs" htmlFor="lead-new-project">New project name</label>
+                <input
+                  id="lead-new-project"
+                  type="text"
+                  className="form-input w-full"
+                  placeholder={`${lead.organizationName} - Enterprise Suite`}
+                  value={newProjectName}
+                  maxLength={150}
+                  onChange={(e) => setNewProjectName(e.target.value)}
+                />
+              </div>
             )}
           </div>
 
@@ -256,11 +323,36 @@ export const ConvertLeadModal: React.FC<ConvertLeadModalProps> = ({
               <option value="">-- Assign Later in Operations Desk --</option>
               {specialists.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.fullName} ({s.role})
+                  {s.fullName} ({s.roleName === 'SupportHead' ? 'Support Head' : 'Support Agent'})
                 </option>
               ))}
             </select>
           </div>
+
+          {/* Handover to Customer Relations and Social Media */}
+          <div>
+            <label className="form-label text-xs">Customer Relations Officer (follows up after the sale)</label>
+            <select
+              className="form-input w-full"
+              style={{ width: '100%', fontSize: '0.85rem' }}
+              value={relationshipManagerUserId}
+              onChange={(e) => setRelationshipManagerUserId(e.target.value)}
+            >
+              <option value="">-- Let the marketing head assign --</option>
+              {relationsOfficers.map((o) => (
+                <option key={o.id} value={o.id}>{o.fullName}</option>
+              ))}
+            </select>
+          </div>
+
+          <label className="text-xs" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <input
+              type="checkbox"
+              checked={customerAgreedToShowcase}
+              onChange={(e) => setCustomerAgreedToShowcase(e.target.checked)}
+            />
+            The customer agreed that Social Media may feature them and this project
+          </label>
 
           {/* Actions */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' }}>

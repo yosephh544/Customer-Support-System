@@ -46,6 +46,12 @@ public class Lead : BaseEntity
 
     public string? AssignedSalesUserId { get; set; }
 
+    /// <summary>Set when the opportunity is a new project for an organization that is already a customer.</summary>
+    public Guid? ExistingOrganizationId { get; set; }
+
+    /// <summary>The catalog project the prospect wants, when it is one we already deliver to others.</summary>
+    public Guid? ProjectId { get; set; }
+
     // 1-Click Conversion Bridge Audit Links
     public Guid? ConvertedOrganizationId { get; set; }
     public DateTime? ConvertedDate { get; set; }
@@ -56,6 +62,12 @@ public class Lead : BaseEntity
 
     [ForeignKey(nameof(ConvertedOrganizationId))]
     public Organization? ConvertedOrganization { get; set; }
+
+    [ForeignKey(nameof(ExistingOrganizationId))]
+    public Organization? ExistingOrganization { get; set; }
+
+    [ForeignKey(nameof(ProjectId))]
+    public Project? Project { get; set; }
 
     [ForeignKey(nameof(AssignedSalesUserId))]
     public ApplicationUser? AssignedSalesUser { get; set; }

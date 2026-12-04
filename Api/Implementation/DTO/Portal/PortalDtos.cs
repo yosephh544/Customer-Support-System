@@ -97,7 +97,8 @@ public class ReviewPortalServiceRequestDto
     [MaxLength(1000)]
     public string? ReviewNotes { get; set; }
 
-    // If true, automatically generates a Commercial Lead for the sales team!
+    // If true, the customer's Customer Relations officer is asked to follow up (requests are about a project
+    // the customer already uses, so they no longer go to Sales as a lead).
     public bool GenerateCommercialOpportunity { get; set; } = true;
     public decimal EstimatedOpportunityValueETB { get; set; } = 0m;
 }

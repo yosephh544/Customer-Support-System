@@ -135,7 +135,13 @@ public class LeadsController : ControllerBase
     {
         if (!CanManagePipeline)
         {
-            return Forbidden("Only the marketing head can register new commercial opportunities.");
+            // Sales registers its own opportunities: new organizations, or new projects for existing ones.
+            if (!User.IsInRole(nameof(UserRole.Sales)))
+            {
+                return Forbidden("Only Sales and the marketing head can register new opportunities.");
+            }
+
+            request.AssignedSalesUserId = CurrentUserId;
         }
 
         var result = await _leadService.CreateLeadAsync(request, CurrentUserId);
@@ -169,6 +175,15 @@ public class LeadsController : ControllerBase
 
         var result = await _leadService.UpdateLeadAsync(id, request, CurrentUserId);
         return Ok(ApiResponse<LeadDto>.SuccessResult(result, "Lead details updated successfully."));
+    }
+
+    /// <summary>Customer Relations officers and support staff to pick from when converting a won deal.</summary>
+    [HttpGet("handover-staff")]
+    [HasPermission("Commercial.Convert")]
+    public async Task<IActionResult> GetHandoverStaff()
+    {
+        var result = await _leadService.GetHandoverStaffAsync();
+        return Ok(ApiResponse<List<HandoverStaffDto>>.SuccessResult(result));
     }
 
     [HttpPost("{id:guid}/convert-to-client")]

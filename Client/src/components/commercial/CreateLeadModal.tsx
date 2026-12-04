@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { leadsApi, campaignsApi } from '../../api/commercialApi';
 import { usersApi } from '../../api/usersApi';
+import { organizationsApi } from '../../api/organizationsApi';
+import { projectsApi } from '../../api/projectsApi';
+import { useAuth } from '../../context/AuthContext';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { Alert } from '../common/Alert';
-import type { Campaign, LeadSource, UserProfile } from '../../types';
+import type { Campaign, LeadSource, Organization, Project, UserProfile } from '../../types';
+import { UserRole } from '../../types';
 import { sanitizePhoneInput, validatePhone } from '../../utils/validation';
 
 interface CreateLeadModalProps {
@@ -29,6 +33,15 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
   const [interestedModules, setInterestedModules] = useState('');
   const [notes, setNotes] = useState('');
   const [assignedSalesUserId, setAssignedSalesUserId] = useState('');
+  // Sales sells to new organizations, or new projects to existing customers.
+  const [customerType, setCustomerType] = useState<'new' | 'existing'>('new');
+  const [existingOrganizationId, setExistingOrganizationId] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsInUse, setProjectsInUse] = useState<string[]>([]);
+  const { role } = useAuth();
+  const isSalesRep = role === UserRole.Sales;
 
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [specialists, setSpecialists] = useState<UserProfile[]>([]);
@@ -43,19 +56,45 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
 
   const loadData = async () => {
     try {
-      const [campRes, userRes] = await Promise.all([
+      const [campRes, userRes, orgRes, projectRes] = await Promise.all([
         campaignsApi.getCampaigns(),
-        usersApi.getUsers({ pageSize: 100, role: 'Sales' }),
+        isSalesRep ? Promise.resolve({ items: [] as UserProfile[] }) : usersApi.getUsers({ pageSize: 100, role: 'Sales' }),
+        organizationsApi.getOrganizations({ pageSize: 100 }).catch(() => ({ items: [] as Organization[] })),
+        projectsApi.getProjects({ pageSize: 100 }).catch(() => ({ items: [] as Project[] })),
       ]);
       setCampaigns(campRes || []);
       setSpecialists(userRes.items || []);
+      setOrganizations(orgRes.items || []);
+      setProjects(projectRes.items || []);
     } catch {
       // Non-critical
     }
   };
 
+  // A project the customer already uses is Customer Relations' job, so it is not offered here.
+  useEffect(() => {
+    setProjectsInUse([]);
+    if (customerType !== 'existing' || !existingOrganizationId) return;
+    const organization = organizations.find((o) => o.id === existingOrganizationId);
+    if (organization) setOrganizationName(organization.name);
+    projectsApi
+      .getProjectsByOrganization(existingOrganizationId)
+      .then((list: any) => setProjectsInUse((Array.isArray(list) ? list : list?.items || []).map((p: Project) => p.id)))
+      .catch(() => setProjectsInUse([]));
+  }, [customerType, existingOrganizationId, organizations]);
+
+  useEffect(() => {
+    if (projectId && projectsInUse.includes(projectId)) setProjectId('');
+  }, [projectsInUse, projectId]);
+
+  const availableProjects = projects.filter((p) => !projectsInUse.includes(p.id));
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (customerType === 'existing' && !existingOrganizationId) {
+      setError('Choose the existing customer this new project is for.');
+      return;
+    }
     if (!fullName.trim() || !organizationName.trim() || !email.trim() || !phoneNumber.trim()) {
       setError('Please fill in all required fields (Name, Organization, Email, Phone).');
       return;
@@ -82,6 +121,8 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
         interestedModules: interestedModules.trim() || undefined,
         notes: notes.trim() || undefined,
         assignedSalesUserId: assignedSalesUserId || undefined,
+        existingOrganizationId: customerType === 'existing' ? existingOrganizationId : undefined,
+        projectId: projectId || undefined,
       });
 
       // Reset
@@ -91,6 +132,9 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
       setPhoneNumber('');
       setInterestedModules('');
       setNotes('');
+      setCustomerType('new');
+      setExistingOrganizationId('');
+      setProjectId('');
       onLeadCreated();
       onClose();
     } catch (err: any) {
@@ -115,16 +159,70 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
           <div>
-            <label className="form-label text-xs">Customer Organization Name *</label>
-            <input
-              type="text"
+            <label className="form-label text-xs">Opportunity Type *</label>
+            <select
               className="form-input w-full"
-              placeholder="e.g. Awash Agro Industry SC"
-              value={organizationName}
-              onChange={(e) => setOrganizationName(e.target.value)}
               style={{ width: '100%', fontSize: '0.85rem' }}
-              required
-            />
+              value={customerType}
+              onChange={(e) => {
+                setCustomerType(e.target.value as 'new' | 'existing');
+                setExistingOrganizationId('');
+                if (e.target.value === 'new') setOrganizationName('');
+              }}
+            >
+              <option value="new">New organization</option>
+              <option value="existing">New project for an existing customer</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="form-label text-xs">Project of Interest (Optional)</label>
+            <select
+              className="form-input w-full"
+              style={{ width: '100%', fontSize: '0.85rem' }}
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+            >
+              <option value="">-- A new project (named at conversion) --</option>
+              {availableProjects.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+            {customerType === 'existing' && projectsInUse.length > 0 && (
+              <div className="text-xs text-muted" style={{ marginTop: '4px' }}>
+                Projects this customer already uses are hidden: those belong to Customer Relations.
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div>
+            <label className="form-label text-xs">Customer Organization *</label>
+            {customerType === 'existing' ? (
+              <select
+                className="form-input w-full"
+                style={{ width: '100%', fontSize: '0.85rem' }}
+                value={existingOrganizationId}
+                onChange={(e) => setExistingOrganizationId(e.target.value)}
+                required
+              >
+                <option value="">-- Choose a customer --</option>
+                {organizations.map((o) => (
+                  <option key={o.id} value={o.id}>{o.name}</option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                className="form-input w-full"
+                placeholder="e.g. Awash Agro Industry SC"
+                value={organizationName}
+                onChange={(e) => setOrganizationName(e.target.value)}
+                style={{ width: '100%', fontSize: '0.85rem' }}
+                required
+              />
+            )}
           </div>
 
           <div>
@@ -236,8 +334,9 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
             />
           </div>
 
+          {!isSalesRep && (
           <div>
-            <label className="form-label text-xs">Assigned Account Representative</label>
+            <label className="form-label text-xs">Assigned Sales Representative</label>
             <select
               className="form-input w-full"
               style={{ width: '100%', fontSize: '0.85rem' }}
@@ -246,10 +345,11 @@ export const CreateLeadModal: React.FC<CreateLeadModalProps> = ({
             >
               <option value="">-- Unassigned --</option>
               {specialists.map((s) => (
-                <option key={s.id} value={s.id}>{s.fullName} ({s.role})</option>
+                <option key={s.id} value={s.id}>{s.fullName}</option>
               ))}
             </select>
           </div>
+          )}
         </div>
 
         <div>
